@@ -9,7 +9,7 @@ import { Play, Pause, RotateCcw, SkipForward, SkipBack } from 'lucide-react';
 const COLORS = {
   patient: '#1F2421',       // charcoal — the human in the loop
   google:  '#1F4D2E',       // forest green — Google managed agents + Gemini
-  cloud:   '#4285F4',       // Google blue — Cloud Healthcare API + Vertex
+  cloud:   '#4285F4',       // Google blue — evidence and durable state
   eleven:  '#C5663F',       // warm rust — ElevenLabs voice
   n8n:     '#EA4B71',       // n8n brand pink-red
   gmail:   '#D04437',       // Google red — Gmail outputs
@@ -30,7 +30,7 @@ const NODES = {
   // ── Tier 3: Sub-agents (three rows, vertical fan-out) ──
   intake:      { x: 760,  y: 110, w: 90,  kind: 'circle' as NodeKind, label: '① Intake',        sub: 'Vision OCR',                icon: 'eye',       color: COLORS.google,  brand: 'Gemini' },
   policy:      { x: 760,  y: 290, w: 90,  kind: 'circle' as NodeKind, label: '② Policy',        sub: 'RAG · Aetna corpus',        icon: 'book',      color: COLORS.google,  brand: 'Gemini' },
-  clinical:    { x: 760,  y: 460, w: 90,  kind: 'circle' as NodeKind, label: '③ Clinical',      sub: 'FHIR R4 · LIVE',            icon: 'heart',     color: COLORS.cloud,   brand: 'Cloud Healthcare' },
+  clinical:    { x: 760,  y: 460, w: 90,  kind: 'circle' as NodeKind, label: '③ Verify',        sub: 'Evidence ledger',            icon: 'book',      color: COLORS.google,  brand: 'Gemini + Zod' },
   // ── Tier 4: Fan-in + voice runtime (mid horizontal row) ──
   drafting:    { x: 980,  y: 290, w: 90,  kind: 'circle' as NodeKind, label: '④ Drafting',      sub: 'AppealLetter JSON',         icon: 'pen',       color: COLORS.google,  brand: 'Gemini' },
   voiceprep:   { x: 1180, y: 290, w: 90,  kind: 'circle' as NodeKind, label: '⑤ Voice Prep',    sub: 'VoiceScript',               icon: 'speech',    color: COLORS.google,  brand: 'Gemini' },
@@ -152,10 +152,10 @@ const EDGES: { from: NodeKey; to: NodeKey; label?: string }[] = [
   { from: 'frontend',     to: 'orchestrator', label: 'image upload' },
   { from: 'orchestrator', to: 'intake',       label: 'image bytes' },
   { from: 'orchestrator', to: 'policy',       label: 'denial' },
-  { from: 'orchestrator', to: 'clinical',     label: 'denial' },
+  { from: 'orchestrator', to: 'clinical',     label: 'denial + policy' },
   { from: 'intake',       to: 'drafting',     label: 'DenialLetter' },
   { from: 'policy',       to: 'drafting',     label: 'PolicyMatch' },
-  { from: 'clinical',     to: 'drafting',     label: 'corroboration' },
+  { from: 'clinical',     to: 'drafting',     label: 'evidence ledger' },
   { from: 'drafting',     to: 'voiceprep',    label: 'AppealLetter' },
   { from: 'voiceprep',    to: 'elevenlabs',   label: 'VoiceScript' },
   { from: 'elevenlabs',   to: 'n8n',          label: 'CallResult + transcript' },
@@ -178,7 +178,7 @@ const STEPS: { active: NodeKey[]; activeEdges: number[]; title: string; detail: 
     active: ['user'],
     activeEdges: [],
     title: '0 · The patient',
-    detail: 'Rakesh — 32, Crohn\'s disease, Aetna PPO. He got a denial letter. The agent fleet activates the moment he picks up his phone.',
+    detail: 'A synthetic denial case enters the workspace. The agent fleet activates when the document is uploaded.',
   },
   {
     active: ['user', 'frontend'],
@@ -201,14 +201,14 @@ const STEPS: { active: NodeKey[]; activeEdges: number[]; title: string; detail: 
   {
     active: ['orchestrator', 'policy', 'clinical'],
     activeEdges: [3, 4],
-    title: '4 · Parallel fan-out — Policy ∥ Clinical Evidence',
-    detail: 'This is the managed-agents superpower. Policy and Clinical Evidence sub-agents fire simultaneously off the same DenialLetter. Policy RAG-queries the Aetna CPB corpus; Clinical Evidence fetches the patient\'s 8-week azathioprine trial note LIVE from Cloud Healthcare API FHIR R4.',
+    title: '4 · Policy match → Evidence Verifier',
+    detail: 'The verifier receives the denial and reviewed policy match, turns both into page-level evidence items, and checks that the draft can cite only those sources. No clinical judgment is made.',
   },
   {
     active: ['policy', 'clinical', 'drafting'],
     activeEdges: [5, 6, 7],
     title: '5 · Fan-in to Drafting',
-    detail: 'All three upstream payloads land at the Drafting sub-agent. Gemini composes a formal appeal letter that quotes the insurer\'s own policy clauses verbatim and cites the FHIR-corroborated trial. Returns AppealLetter JSON with a win-probability score.',
+    detail: 'The source-backed evidence ledger lands at Drafting. Gemini composes a formal administrative appeal that quotes the denial and policy language. The verifier rejects uncited claims and never predicts an approval outcome.',
   },
   {
     active: ['drafting', 'voiceprep'],
@@ -250,7 +250,7 @@ const STEPS: { active: NodeKey[]; activeEdges: number[]; title: string; detail: 
     active: ['user', 'frontend', 'orchestrator', 'intake', 'policy', 'clinical', 'drafting', 'voiceprep', 'elevenlabs', 'n8n', 'gmail', 'iro', 'doi'],
     activeEdges: Array.from({length: EDGES.length}, (_, i) => i),
     title: '12 · The whole agent fleet, in one frame',
-    detail: 'Six Gemini sub-agents on Google managed-agent infrastructure. One ElevenLabs voice runtime. One n8n durable workflow. Three escalation outputs. Photo to filed appeal in under 90 seconds. n8n keeps fighting for 60 days after.',
+    detail: 'Gemini extracts, retrieves, drafts, and verifies. ElevenLabs speaks only after human approval. n8n persists the confirmation and follow-up schedule. The replay produces the same evidence, transcript, and confirmation every time.',
   },
 ];
 
@@ -481,8 +481,8 @@ export default function ArchitectureFlow() {
         <div className="pa-label" style={{ marginBottom: '0.6rem' }}>Stack legend</div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '0.6rem 1rem', fontSize: '0.8rem' }}>
           {[
-            { c: COLORS.google, name: 'Google managed agents', detail: 'Gemini 3.5 Flash · 5 sub-agents' },
-            { c: COLORS.cloud,  name: 'Cloud Healthcare API',  detail: 'FHIR R4 · live patient pull' },
+            { c: COLORS.google, name: 'Google managed agents', detail: 'Gemini 3.5 Flash · typed lanes' },
+            { c: COLORS.cloud,  name: 'Evidence verifier',      detail: 'Page citations · human review gate' },
             { c: COLORS.eleven, name: 'ElevenLabs',            detail: 'Conversational AI voice' },
             { c: COLORS.n8n,    name: 'n8n',                   detail: 'Durable workflow · Day 5/14/30' },
             { c: COLORS.gmail,  name: 'Gmail',                 detail: 'Patient status email' },

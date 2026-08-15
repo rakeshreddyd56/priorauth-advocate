@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { getRun } from '@/lib/run-store';
 
 // Generates a signed URL for the browser ElevenLabs Conversational AI session.
 // The signed URL is per-call and embeds the agent permission so the browser
@@ -6,7 +7,14 @@ import { NextResponse } from 'next/server';
 //
 // Usage: GET /api/call/signed-url
 
-export async function GET() {
+export async function GET(request: Request) {
+  const url = new URL(request.url);
+  const runId = url.searchParams.get('run_id');
+  if (runId) {
+    const run = getRun(runId);
+    if (!run) return NextResponse.json({ error: 'Run not found' }, { status: 404 });
+    if (run.status !== 'approved') return NextResponse.json({ error: 'Human approval is required before filing' }, { status: 409 });
+  }
   const apiKey = process.env.ELEVENLABS_API_KEY;
   const agentId = process.env.ELEVENLABS_AGENT_ID;
 

@@ -14,23 +14,20 @@ interface EnvVar {
 
 const ENV_VARS: EnvVar[] = [
   // Reasoning
-  { name: 'GEMINI_API_KEY', required: true, used_by: 'Intake, Policy, Drafting, Voice-Prep',
+  { name: 'GEMINI_API_KEY', required: false, used_by: 'Live Intake, Policy, Drafting, Voice-Prep',
     setup_hint: 'aistudio.google.com → API keys → Create' },
-  { name: 'GOOGLE_PROJECT_ID', required: false, used_by: 'Clinical Evidence (live), Vertex Vector Search' },
-  { name: 'GOOGLE_APPLICATION_CREDENTIALS', required: false, used_by: 'Clinical Evidence (live)',
-    setup_hint: 'gcloud iam service-accounts keys create ~/priorauth-sa-key.json --iam-account=...' },
-  { name: 'VERTEX_LOCATION', required: false, used_by: 'Clinical Evidence, Vertex Vector Search' },
-  { name: 'VERTEX_VECTOR_INDEX_ID', required: false, used_by: 'Policy (live Vertex mode)' },
-  { name: 'VERTEX_VECTOR_ENDPOINT_ID', required: false, used_by: 'Policy (live Vertex mode)' },
-  { name: 'HEALTHCARE_DATASET', required: false, used_by: 'Clinical Evidence (live FHIR)' },
-  { name: 'HEALTHCARE_FHIR_STORE', required: false, used_by: 'Clinical Evidence (live FHIR)' },
+  { name: 'GOOGLE_PROJECT_ID', required: false, used_by: 'Vertex runtime and Firestore' },
+  { name: 'GOOGLE_APPLICATION_CREDENTIALS', required: false, used_by: 'Local ADC override',
+    setup_hint: 'Prefer gcloud auth application-default login' },
+  { name: 'VERTEX_LOCATION', required: false, used_by: 'Vertex runtime' },
+  { name: 'FIRESTORE_ENABLED', required: false, used_by: 'Durable CaseRun persistence' },
 
   // Voice
-  { name: 'ELEVENLABS_API_KEY', required: true, used_by: 'Voice Execution',
+  { name: 'ELEVENLABS_API_KEY', required: false, used_by: 'Live Voice Execution',
     setup_hint: 'elevenlabs.io → Profile → API keys' },
-  { name: 'ELEVENLABS_AGENT_ID', required: true, used_by: 'Voice Execution',
+  { name: 'ELEVENLABS_AGENT_ID', required: false, used_by: 'Live Voice Execution',
     setup_hint: 'elevenlabs.io → Conversational AI → your agent → Settings' },
-  { name: 'ELEVENLABS_PHONE_NUMBER_ID', required: true, used_by: 'Voice Execution',
+  { name: 'ELEVENLABS_PHONE_NUMBER_ID', required: false, used_by: 'Live Voice Execution',
     setup_hint: 'elevenlabs.io → Phone Numbers → import Twilio number' },
   { name: 'ELEVENLABS_WEBHOOK_SECRET', required: false, used_by: 'Webhook signature verification' },
   { name: 'TWILIO_ACCOUNT_SID', required: false, used_by: 'Twilio fake-IVR' },
@@ -43,7 +40,8 @@ const ENV_VARS: EnvVar[] = [
   { name: 'N8N_WEBHOOK_SECRET', required: false, used_by: 'Tracking auth' },
 
   // Mode
-  { name: 'DEMO', required: false, used_by: 'Demo short-circuit (1 = mock Intake, all other lanes live)' },
+  { name: 'DEMO', required: false, used_by: 'Legacy demo switch' },
+  { name: 'DEMO_MODE', required: false, used_by: 'replay or live UI label' },
 ];
 
 const padded = (s: string, n: number) => s.padEnd(n).slice(0, n);

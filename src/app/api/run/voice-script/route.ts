@@ -44,7 +44,7 @@ Requirements:
    - service_or_drug: ${denial.service_or_drug}
    - insurer: ${denial.insurer}
 4. ivr_strategy: Steps to navigate the insurer's automated IVR menus.
-5. appeal_summary_30_sec: A 30-second speech summary emphasizing why this meets the policy criteria exception (e.g., severe rhabdomyolysis or complete statin intolerance).
+5. appeal_summary_30_sec: A 30-second administrative summary naming the denial, cited policy, missing documentation described in the notice, and request for review.
 6. forbidden_phrases: Phrases that MUST NOT be spoken because they violate the safety boundary (e.g. "I diagnose", "clinical recommendations", "treatment suggestion", "replace your doctor").
 7. max_call_duration_sec: Time budget in seconds (e.g. 180).
 

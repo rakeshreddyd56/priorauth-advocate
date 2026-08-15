@@ -6,15 +6,6 @@ import { verifyEnv } from '@/lib/env';
 import { getGeminiClient, GEMINI_MODEL } from '@/lib/gemini';
 
 export async function POST(request: NextRequest) {
-  // Check required environment variables
-  const envCheck = verifyEnv(["GEMINI_API_KEY"]);
-  if (!envCheck.ok) {
-    return NextResponse.json({
-      error: "Missing required environment variables for Intake route",
-      missing: envCheck.missing
-    }, { status: 503 });
-  }
-
   try {
     const isDemoMode = process.env.DEMO === '1';
     
@@ -48,6 +39,9 @@ export async function POST(request: NextRequest) {
           imageBase64 = body.image;
           imageMimeType = 'image/jpeg';
         }
+      } else if (body.file_data) {
+        imageBase64 = String(body.file_data).replace(/^data:[^;]+;base64,/, '');
+        imageMimeType = body.file_mime_type || 'application/pdf';
       } else if (body.image_url) {
         try {
           const res = await fetch(body.image_url);
@@ -66,6 +60,11 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(MOCK_DENIAL_LETTER, {
         headers: { 'X-Lane-Source': 'demo cache' },
       });
+    }
+
+    const envCheck = verifyEnv(["GEMINI_API_KEY"]);
+    if (!envCheck.ok && !process.env.GOOGLE_PROJECT_ID) {
+      return NextResponse.json({ error: 'Live Intake requires Gemini or Vertex credentials', missing: envCheck.missing }, { status: 503 });
     }
 
     const ai = getGeminiClient();

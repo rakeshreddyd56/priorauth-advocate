@@ -3,6 +3,7 @@ import { CallResultSchema } from '@/lib/schemas';
 import { MOCK_CALL_RESULT } from '@/lib/fallback-data';
 import { getGeminiClient, GEMINI_MODEL } from '@/lib/gemini';
 import { rememberCallResult, recallCallContext } from '@/lib/call-store';
+import { attachCallDurable } from '@/lib/run-store';
 import crypto from 'crypto';
 
 // ---------------------------------------------------------------------------
@@ -249,6 +250,11 @@ export async function POST(request: NextRequest) {
       } catch (err) {
         console.error('Failed to forward to n8n:', err);
       }
+    }
+
+    const context = recallCallContext(conversationId || callSid);
+    if (context?.run_id) {
+      await attachCallDurable(context.run_id, validatedCallResult, n8nResponse && typeof n8nResponse === 'object' && Array.isArray(n8nResponse.followups) ? n8nResponse : null);
     }
 
     return NextResponse.json({

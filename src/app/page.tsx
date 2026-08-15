@@ -30,8 +30,13 @@ function Home() {
 
   // Pipeline states
   const [isProcessing, setIsProcessing] = useState(false);
-  const [currentLane, setCurrentLane] = useState<'idle' | 'intake' | 'policy' | 'clinical-evidence' | 'draft' | 'voice' | 'tracking'>('idle');
-  const [clinicalEvidenceData, setClinicalEvidenceData] = useState<{ data: any; source: string } | null>(null);
+  const [currentLane, setCurrentLane] = useState<'idle' | 'intake' | 'policy' | 'verify' | 'draft' | 'voice' | 'tracking'>('idle');
+  const [evidenceData, setEvidenceData] = useState<{ data: any[]; quality: any; source: string } | null>(null);
+  const [selectedEvidenceId, setSelectedEvidenceId] = useState<string | null>(null);
+  const [caseId, setCaseId] = useState<string | null>(null);
+  const [runId, setRunId] = useState<string | null>(null);
+  const [approved, setApproved] = useState(false);
+  const [runMode, setRunMode] = useState<'replay' | 'live'>('replay');
   
   const [intakeData, setIntakeData] = useState<{ data: DenialLetter; source: string } | null>(null);
   const [policyData, setPolicyData] = useState<{ data: PolicyMatch; source: string } | null>(null);
@@ -92,6 +97,7 @@ function Home() {
   const handleUseSample = () => {
     setDenialText(SAMPLE_DENIAL_LETTER_TEXT);
     setUploadError(null);
+    (window as any).__uploadedDocument = null;
   };
 
   // Handle file drop/upload
@@ -104,14 +110,12 @@ function Home() {
 
     const reader = new FileReader();
     
-    // Check if it's an image
-    if (file.type.startsWith('image/')) {
+    // Keep binary documents as data URLs so Gemini can inspect PDF or image input.
+    if (file.type.startsWith('image/') || file.type === 'application/pdf') {
       reader.onload = async (event) => {
         const base64String = event.target?.result as string;
-        // Pre-fill text with indicator, but pass image base64
-        setDenialText(`[Vision OCR Candidate: ${file.name}]`);
-        // Save image to ref or window state for pipeline
-        (window as any).__uploadedImage = base64String;
+        setDenialText(`[Document candidate: ${file.name}]`);
+        (window as any).__uploadedDocument = { data: base64String, mimeType: file.type || 'application/pdf', filename: file.name };
         setIsUploading(false);
       };
       reader.readAsDataURL(file);
@@ -134,18 +138,33 @@ function Home() {
     setCallSegments([]);
     setConfirmationNumber(null);
     setTrackingPlan(null);
-    setClinicalEvidenceData(null);
+    setEvidenceData(null);
+    setSelectedEvidenceId(null);
+    setCaseId(null);
+    setRunId(null);
+    setApproved(false);
+    const uploadedDocument = (window as any).__uploadedDocument;
+    setRunMode(uploadedDocument ? 'live' : 'replay');
 
     try {
+      const caseRes = await fetch('/api/cases', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ raw_text: denialText, filename: uploadedDocument?.filename || 'synthetic-aetna-humira-denial.txt' }),
+      });
+      if (!caseRes.ok) throw new Error('Could not create case record');
+      const caseRecord = await caseRes.json();
+      setCaseId(caseRecord.case_id);
+
       // Step 1: Intake
       setCurrentLane('intake');
-      const uploadedImage = (window as any).__uploadedImage;
       const intakeRes = await fetch('/api/run/intake', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           raw_text: denialText,
-          image: uploadedImage,
+          file_data: uploadedDocument?.data,
+          file_mime_type: uploadedDocument?.mimeType,
           useSample: denialText === SAMPLE_DENIAL_LETTER_TEXT
         })
       });
@@ -155,46 +174,48 @@ function Home() {
       setIntakeData({ data: intakeVal, source: intakeSrc });
       await new Promise(r => setTimeout(r, 1200)); // Smooth pacing for hackathon demo visual effect
 
-      // Step 2 + 2b: Policy ∥ Clinical Evidence (parallel fan-out)
+      // Step 2: policy matching
       setCurrentLane('policy');
-      const [policyRes, ceRes] = await Promise.all([
-        fetch('/api/run/policy', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(intakeVal)
-        }),
-        fetch('/api/run/clinical-evidence', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(intakeVal)
-        })
-      ]);
+      const policyRes = await fetch('/api/run/policy', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(intakeVal)
+      });
       if (!policyRes.ok) throw new Error('Policy lookup failed');
       const policyVal = await policyRes.json();
       const policySrc = policyRes.headers.get('X-Lane-Source') || 'demo cache';
       setPolicyData({ data: policyVal, source: policySrc });
 
-      // Clinical Evidence is best-effort — log but don't fail the run
-      let ceVal: any = null;
-      if (ceRes.ok) {
-        ceVal = await ceRes.json();
-        const ceSrc = ceRes.headers.get('X-Lane-Source') || 'scaffold';
-        setCurrentLane('clinical-evidence');
-        setClinicalEvidenceData({ data: ceVal, source: ceSrc });
-      }
+      // Step 3: deterministic evidence verification before drafting
+      setCurrentLane('verify');
+      const verifyRes = await fetch('/api/run/verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ denial: intakeVal, policy: policyVal })
+      });
+      if (!verifyRes.ok) throw new Error('Evidence verification failed');
+      const verifyVal = await verifyRes.json();
+      setEvidenceData({ data: verifyVal.evidence, quality: verifyVal.quality, source: 'deterministic verifier' });
       await new Promise(r => setTimeout(r, 1200));
 
-      // Step 3: Draft (now consumes optional clinical_evidence corroboration)
+      // Step 4: Draft from denial + reviewed policy only
       setCurrentLane('draft');
       const draftRes = await fetch('/api/run/draft', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ denial: intakeVal, policy: policyVal, clinical_evidence: ceVal })
+        body: JSON.stringify({ denial: intakeVal, policy: policyVal })
       });
       if (!draftRes.ok) throw new Error('Appeal letter drafting failed');
       const draftVal = await draftRes.json();
       const draftSrc = draftRes.headers.get('X-Lane-Source') || 'demo cache';
       setDraftData({ data: draftVal, source: draftSrc });
+      const finalVerifyRes = await fetch('/api/run/verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ denial: intakeVal, policy: policyVal, appeal: draftVal })
+      });
+      const finalVerify = await finalVerifyRes.json();
+      setEvidenceData({ data: finalVerify.evidence, quality: finalVerify.quality, source: 'deterministic verifier' });
       await new Promise(r => setTimeout(r, 1200));
 
       // Step 4: Voice
@@ -208,6 +229,15 @@ function Home() {
       const voiceVal = await voiceRes.json();
       const voiceSrc = voiceRes.headers.get('X-Lane-Source') || 'demo cache';
       setVoiceScriptData({ data: voiceVal, source: voiceSrc });
+
+      const runRes = await fetch(`/api/cases/${caseRecord.case_id}/runs`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mode: uploadedDocument ? 'live' : 'replay', evidence: finalVerify.evidence, quality: finalVerify.quality, appeal_letter: draftVal }),
+      });
+      if (!runRes.ok) throw new Error('Could not persist review run');
+      const run = await runRes.json();
+      setRunId(run.run_id);
 
       setCurrentLane('idle');
     } catch (error: any) {
@@ -223,19 +253,37 @@ function Home() {
   // the browser using the user's mic + laptop speakers. Same agent, same
   // Gemini-written script, same post-call webhook flow. No phone, no Twilio.
   const startCallSimulation = async () => {
-    if (!voiceScriptData) return;
+    if (!voiceScriptData || !approved || !runId) return;
     setCallState('calling');
     setCallSegments([]);
     setConfirmationNumber(null);
     setTrackingPlan(null);
 
     try {
+      if (runMode === 'replay') {
+        await new Promise(r => setTimeout(r, 900));
+        const replayRes = await fetch('/api/call/simulate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ conversation_id: `replay-${runId}`, run_id: runId }),
+        });
+        if (!replayRes.ok) throw new Error('Replay call failed');
+        const replayPayload = await replayRes.json();
+        const replayResult = replayPayload.callResult;
+        setCallSegments(replayResult.transcript_segments || []);
+        setConfirmationNumber(replayResult.confirmation_number || null);
+        setCallState('completed');
+        if (replayPayload.run?.tracking_plan) setTrackingPlan(replayPayload.run.tracking_plan);
+        else await retrieveTrackingPlan({ ...replayResult, run_id: runId, appeal_deadline_iso: intakeData?.data?.appeal_deadline_iso });
+        return;
+      }
+
       // 1. Ask for mic permission (required by ElevenLabs SDK)
       await navigator.mediaDevices.getUserMedia({ audio: true });
 
       // 2. Get a signed URL from our server (uses the API key on the backend
       // so it never reaches the browser).
-      const signedRes = await fetch('/api/call/signed-url');
+      const signedRes = await fetch(`/api/call/signed-url?run_id=${encodeURIComponent(runId)}`);
       if (!signedRes.ok) {
         const err = await signedRes.json().catch(() => ({}));
         throw new Error(err.error || 'Failed to get signed URL');
@@ -260,6 +308,17 @@ function Home() {
       console.error('Browser conversation failed:', err);
       setCallState('failed');
     }
+  };
+
+  const approvePacket = async () => {
+    if (!runId) return;
+    const response = await fetch(`/api/runs/${runId}/approve`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ approved_by: 'demo-reviewer' }),
+    });
+    if (!response.ok) return;
+    setApproved(true);
   };
 
   // Allow user to hang up mid-conversation
@@ -362,8 +421,8 @@ function Home() {
     const body = encodeURIComponent(
       `To: ${appeal.to_address || 'Aetna Appeals Department'}\n\n` +
       (appeal.body_markdown || '') + '\n\n' +
-      `— PriorAuth Advocate · ${confirmationNumber ? 'Confirmation ' + confirmationNumber : 'Filed via voice agent'}\n` +
-      `Win-probability: ${Math.round((appeal.win_probability ?? 0) * 100)}%`
+      `— PriorAuth Advocate · ${confirmationNumber ? 'Confirmation ' + confirmationNumber : 'Prepared for human review'}\n` +
+      `Administrative advocacy. Not medical advice.`
     );
     return `mailto:?subject=${subject}&body=${body}`;
   };
@@ -435,7 +494,7 @@ function Home() {
                 {tab === 'architecture' && '03 Architecture'}
               </button>
             ))}
-            <div style={{ marginLeft: '1.5rem', fontSize: '0.72rem', letterSpacing: '0.14em', textTransform: 'uppercase', color: 'var(--pa-accent)' }}>● Live</div>
+              <div style={{ marginLeft: '1.5rem', fontSize: '0.72rem', letterSpacing: '0.14em', textTransform: 'uppercase', color: 'var(--pa-accent)' }}>● Evidence ledger</div>
           </div>
         </div>
       </header>
@@ -455,7 +514,7 @@ function Home() {
             <div className="pa-card-tight">
               <div className="pa-label" style={{ marginBottom: '0.4rem' }}>The brain</div>
               <div className="pa-serif" style={{ fontSize: '1.15rem', marginBottom: '0.4rem' }}>Gemini 3.5 Flash</div>
-              <p style={{ fontSize: '0.84rem', lineHeight: 1.5, color: 'var(--pa-ink-2)' }}>5 sub-agents on Google managed-agent infrastructure. Strict Zod schemas at every lane boundary. Parallel fan-out: Policy ∥ Clinical Evidence.</p>
+              <p style={{ fontSize: '0.84rem', lineHeight: 1.5, color: 'var(--pa-ink-2)' }}>Gemini agents extract, retrieve, draft, and verify. Every claim must point back to a denial or policy source before review.</p>
             </div>
             <div className="pa-card-tight">
               <div className="pa-label" style={{ marginBottom: '0.4rem' }}>The mouth</div>
@@ -465,7 +524,7 @@ function Home() {
             <div className="pa-card-tight">
               <div className="pa-label" style={{ marginBottom: '0.4rem' }}>The memory</div>
               <div className="pa-serif" style={{ fontSize: '1.15rem', marginBottom: '0.4rem' }}>n8n durable workflow</div>
-              <p style={{ fontSize: '0.84rem', lineHeight: 1.5, color: 'var(--pa-ink-2)' }}>Receives CallResult webhook → schedules Day 5 / 14 / 30 follow-ups. Auto-drafts IRO escalation packets and State DOI complaints if denied again.</p>
+              <p style={{ fontSize: '0.84rem', lineHeight: 1.5, color: 'var(--pa-ink-2)' }}>Receives CallResult → persists a confirmation → schedules deterministic Day 5 / 14 / deadline follow-ups.</p>
             </div>
           </div>
         </div>
@@ -492,10 +551,10 @@ function Home() {
                 cursor: 'pointer',
               }}>
                 <Upload size={24} style={{ color: 'var(--pa-ink-3)', marginInline: 'auto', marginBottom: '0.6rem' }} />
-                <input type="file" accept="image/*,.txt" onChange={handleFileUpload} style={{ display: 'none' }} id="file-input" />
+                <input type="file" accept="image/*,.pdf,.txt" onChange={handleFileUpload} style={{ display: 'none' }} id="file-input" />
                 <label htmlFor="file-input" style={{ cursor: 'pointer' }}>
                   <div className="pa-serif" style={{ fontSize: '1.05rem', marginBottom: '0.2rem' }}>Drop a denial letter</div>
-                  <div className="pa-label" style={{ letterSpacing: '0.1em' }}>image · OCR · or plain text</div>
+                  <div className="pa-label" style={{ letterSpacing: '0.1em' }}>PDF · image · OCR · or plain text</div>
                 </label>
               </div>
 
@@ -566,7 +625,12 @@ function Home() {
 
         {/* ─── CENTER COLUMN: Pipeline lanes ─── */}
         <section style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-          <div className="pa-label">02 · Pipeline</div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: '0.7rem' }}>
+            <div className="pa-label">02 · Evidence pipeline</div>
+            <div className="pa-label" style={{ color: runMode === 'replay' ? 'var(--pa-accent)' : 'var(--pa-warn)' }}>
+              {runId ? `${runMode.toUpperCase()} · ${runId}` : 'READY'}
+            </div>
+          </div>
 
           <div className="pa-card" style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
             {/* Lane 1: Intake */}
@@ -579,7 +643,7 @@ function Home() {
               {intakeData ? <Check size={14} style={{ color: 'var(--pa-accent)' }} /> : currentLane === 'intake' ? <div className="pa-spin" /> : null}
             </div>
 
-            {/* Lane 2: Policy + Clinical Evidence (parallel) */}
+            {/* Lane 2 + 3: Policy and evidence verification */}
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.6rem' }}>
               <div className={laneClass(!!policyData, currentLane === 'policy')}>
                 <div className="pa-lane-num">2</div>
@@ -589,15 +653,15 @@ function Home() {
                 </div>
                 {policyData ? <Check size={14} style={{ color: 'var(--pa-accent)' }} /> : currentLane === 'policy' ? <div className="pa-spin" /> : null}
               </div>
-              <div className={laneClass(!!clinicalEvidenceData, currentLane === 'clinical-evidence' || currentLane === 'policy')}>
+              <div className={laneClass(!!evidenceData, currentLane === 'verify')}>
                 <div className="pa-lane-num">3</div>
                 <div style={{ flex: 1 }}>
-                  <div style={{ fontSize: '0.88rem', fontWeight: 500 }}>Clinical Evidence</div>
+                  <div style={{ fontSize: '0.88rem', fontWeight: 500 }}>Evidence verifier</div>
                   <div className="pa-label" style={{ letterSpacing: '0.08em', textTransform: 'none', fontSize: '0.7rem' }}>
-                    Cloud Healthcare FHIR {clinicalEvidenceData?.data?.mode === 'live' && <span style={{ color: 'var(--pa-accent)' }}>· LIVE</span>}
+                    deterministic · page citations
                   </div>
                 </div>
-                {clinicalEvidenceData ? <Check size={14} style={{ color: 'var(--pa-accent)' }} /> : currentLane === 'clinical-evidence' || currentLane === 'policy' ? <div className="pa-spin" /> : null}
+                {evidenceData ? <Check size={14} style={{ color: 'var(--pa-accent)' }} /> : currentLane === 'verify' ? <div className="pa-spin" /> : null}
               </div>
             </div>
 
@@ -608,7 +672,7 @@ function Home() {
                 <div style={{ fontSize: '0.9rem', fontWeight: 500 }}>Drafting</div>
                 <div className="pa-label" style={{ letterSpacing: '0.08em', textTransform: 'none', fontSize: '0.72rem' }}>Gemini · structured JSON</div>
               </div>
-              {draftData && <span className="pa-mono" style={{ fontSize: '0.72rem', color: 'var(--pa-accent)' }}>{Math.round((draftData.data.win_probability ?? 0) * 100)}% win</span>}
+              {draftData && <span className="pa-mono" style={{ fontSize: '0.72rem', color: 'var(--pa-accent)' }}>review required</span>}
               {draftData ? <Check size={14} style={{ color: 'var(--pa-accent)' }} /> : currentLane === 'draft' ? <div className="pa-spin" /> : null}
             </div>
 
@@ -646,9 +710,20 @@ function Home() {
             </button>
           </div>
 
-          {voiceScriptData && callState === 'idle' && (
+          {runId && draftData && !approved && callState === 'idle' && (
+            <div className="pa-card-tight" style={{ borderLeft: '3px solid var(--pa-warn)' }}>
+              <div className="pa-label" style={{ color: 'var(--pa-warn)' }}>Human review gate · run {runId}</div>
+              <p style={{ margin: '0.45rem 0 0.75rem', fontSize: '0.82rem', lineHeight: 1.45, color: 'var(--pa-ink-2)' }}>
+                Review the source-linked packet before any filing action. The voice executor is locked until you approve it.
+              </p>
+              <button onClick={approvePacket} className="pa-btn-accent" style={{ width: '100%', justifyContent: 'center' }}>
+                <CheckCircle size={14} /> Approve administrative packet
+              </button>
+            </div>
+          )}
+          {voiceScriptData && approved && callState === 'idle' && (
             <button onClick={startCallSimulation} className="pa-btn" style={{ background: 'var(--pa-warn)', justifyContent: 'center' }}>
-              <PhoneCall size={14} /> Place call · agent voice
+              <PhoneCall size={14} /> {runMode === 'replay' ? 'Run recorded simulation' : 'Place live call'}
             </button>
           )}
           {(callState === 'calling' || callState === 'connected') && (
@@ -673,18 +748,28 @@ function Home() {
             </div>
           )}
 
-          {/* Clinical evidence corroboration */}
-          {clinicalEvidenceData && clinicalEvidenceData.data?.corroborated_facts?.length > 0 && (
+          {/* Evidence ledger */}
+          {evidenceData && (
             <div className="pa-card-tight" style={{ borderLeft: '3px solid var(--pa-accent)' }}>
-              <div className="pa-label" style={{ marginBottom: '0.4rem' }}>FHIR corroboration {clinicalEvidenceData.data.mode === 'live' && '· LIVE'}</div>
-              {clinicalEvidenceData.data.corroborated_facts.slice(0, 1).map((f: any, i: number) => (
-                <div key={i} style={{ fontSize: '0.82rem' }}>
-                  <div style={{ color: 'var(--pa-ink-2)' }}>{f.field.replace(/_/g, ' ')}: <strong style={{ color: 'var(--pa-accent)' }}>{f.value}</strong></div>
-                  <div className="pa-label" style={{ marginTop: '0.3rem', letterSpacing: '0.06em', textTransform: 'none', fontSize: '0.7rem' }}>
-                    Source · {f.source.resourceType}/{f.source.id}
-                  </div>
-                </div>
-              ))}
+              <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.6rem', alignItems: 'baseline' }}>
+                <div className="pa-label">Evidence ledger · {evidenceData.data.length} items</div>
+                <span className="pa-label" style={{ color: evidenceData.quality?.every_claim_cited ? 'var(--pa-accent)' : 'var(--pa-warn)' }}>
+                  {evidenceData.quality?.every_claim_cited ? 'all claims linked' : 'review links'}
+                </span>
+              </div>
+              <div style={{ marginTop: '0.55rem', display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+                {evidenceData.data.slice(0, 4).map((item: any) => (
+                  <button key={item.id} onClick={() => setSelectedEvidenceId(item.id)} style={{ textAlign: 'left', fontSize: '0.78rem', display: 'grid', gridTemplateColumns: '6.4rem 1fr', gap: '0.5rem', padding: '0.35rem 0.4rem', background: selectedEvidenceId === item.id ? 'var(--pa-accent-bg)' : 'transparent', border: selectedEvidenceId === item.id ? '1px solid var(--pa-accent)' : '1px solid transparent', borderRadius: '2px', cursor: 'pointer' }}>
+                    <span className="pa-mono" style={{ color: 'var(--pa-accent)' }}>{item.source} · p.{item.page}</span>
+                    <span style={{ color: 'var(--pa-ink-2)' }}>{item.quote}</span>
+                  </button>
+                ))}
+              </div>
+              {selectedEvidenceId && (() => {
+                const selected = evidenceData.data.find((item: any) => item.id === selectedEvidenceId);
+                return selected ? <div style={{ marginTop: '0.65rem', paddingTop: '0.6rem', borderTop: '1px solid var(--pa-rule-soft)', fontSize: '0.75rem', color: 'var(--pa-ink-2)' }}><strong style={{ color: 'var(--pa-ink)' }}>Source opened · {selected.document_id} · page {selected.page}</strong><div style={{ marginTop: '0.25rem' }}>“{selected.quote}”</div></div> : null;
+              })()}
+              {evidenceData.quality?.warnings?.length > 0 && <div style={{ marginTop: '0.6rem', color: 'var(--pa-warn)', fontSize: '0.74rem' }}>{evidenceData.quality.warnings[0]}</div>}
             </div>
           )}
         </section>
@@ -716,7 +801,14 @@ function Home() {
                 </div>
                 <h1 className="pa-serif">{draftData.data.subject}</h1>
                 <div style={{ fontSize: '0.75rem', color: 'var(--pa-ink-3)', marginBottom: '1.2rem' }}>
-                  Win-probability {Math.round((draftData.data.win_probability ?? 0) * 100)}% · Drafted by Gemini 3.5 Flash
+                  Evidence-linked draft · Human approval required · Gemini 3.5 Flash
+                </div>
+                <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', marginBottom: '1rem' }}>
+                  {(draftData.data.citations || []).map((citation: any, index: number) => (
+                    <button key={`${citation.source}-${index}`} onClick={() => setSelectedEvidenceId(citation.evidence_id || null)} className="pa-btn-ghost" style={{ fontSize: '0.68rem', textAlign: 'left' }}>
+                      <FileText size={11} /> {citation.source}
+                    </button>
+                  ))}
                 </div>
                 <div style={{ fontFamily: 'Charter, serif', fontSize: '0.92rem', lineHeight: 1.65, whiteSpace: 'pre-wrap' }}>
                   {draftData.data.body_markdown}
@@ -848,7 +940,7 @@ function Home() {
       <footer style={{ borderTop: '1px solid var(--pa-rule-soft)', marginTop: '2rem', background: 'var(--pa-bg)' }}>
         <div style={{ maxWidth: '1440px', margin: '0 auto', padding: '1.1rem 2rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <div style={{ fontSize: '0.72rem', letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--pa-ink-3)' }}>
-            Powered by Gemini 3.5 Flash · Cloud Healthcare API · Vertex · ElevenLabs · n8n
+            Powered by Gemini 3.5 Flash · AI Studio · Firestore · ElevenLabs · n8n
           </div>
           <div style={{ fontSize: '0.72rem', color: 'var(--pa-ink-3)', fontWeight: 600 }}>
             Administrative advocacy. Not medical advice.

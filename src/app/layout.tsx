@@ -14,7 +14,7 @@ const outfit = Outfit({
 
 export const metadata: Metadata = {
   title: "PriorAuth Advocate | Google I/O Hackathon",
-  description: "Gemini-powered administrative advocacy. Extracts insurer paperwork, quotes clinical policies, drafts appeal letters, and files by phone with confirmation and follow-up tracking.",
+  description: "A replayable evidence ledger for administrative prior-authorization appeals. Every claim has a source.",
 };
 
 export default function RootLayout({

@@ -43,7 +43,7 @@
   <line x1="500" y1="500" x2="1100" y2="555" stroke="#1F4D2E" stroke-width="1"/>
   <line x1="500" y1="500" x2="1400" y2="555" stroke="#1F4D2E" stroke-width="1"/>
 
-  <!-- ── Agent tier (5 sub-agents) ─────────────────────────── -->
+  <!-- ── Agent tier (typed evidence pipeline) ─────────────── -->
   <g transform="translate(80,555)">
     <text x="0" y="0" font-size="10" font-family="Inter, sans-serif" fill="#87877F" letter-spacing="2">① INTAKE</text>
     <rect x="0" y="10" width="220" height="60" fill="white" stroke="#1F4D2E" stroke-width="1"/>
@@ -59,17 +59,17 @@
   </g>
 
   <g transform="translate(680,555)">
-    <text x="0" y="0" font-size="10" font-family="Inter, sans-serif" fill="#87877F" letter-spacing="2">③ CLINICAL EVIDENCE</text>
+    <text x="0" y="0" font-size="10" font-family="Inter, sans-serif" fill="#87877F" letter-spacing="2">③ EVIDENCE VERIFIER</text>
     <rect x="0" y="10" width="240" height="60" fill="white" stroke="#1F4D2E" stroke-width="1.5"/>
-    <text x="14" y="36" font-size="14" fill="#1F4D2E" font-weight="500">Cloud Healthcare API</text>
-    <text x="14" y="54" font-size="11" font-family="Inter, sans-serif" fill="#4A4F4B">FHIR R4 · synthetic R. R. record</text>
+    <text x="14" y="36" font-size="14" fill="#1F4D2E" font-weight="500">Gemini + Zod verifier</text>
+    <text x="14" y="54" font-size="11" font-family="Inter, sans-serif" fill="#4A4F4B">Page citations · claim links</text>
   </g>
 
   <g transform="translate(980,555)">
     <text x="0" y="0" font-size="10" font-family="Inter, sans-serif" fill="#87877F" letter-spacing="2">④ DRAFTING</text>
     <rect x="0" y="10" width="240" height="60" fill="white" stroke="#1F4D2E" stroke-width="1"/>
     <text x="14" y="36" font-size="14" fill="#1F2421">Gemini 3.5 Flash · JSON</text>
-    <text x="14" y="54" font-size="11" font-family="Inter, sans-serif" fill="#4A4F4B">AppealLetter + win-prob</text>
+    <text x="14" y="54" font-size="11" font-family="Inter, sans-serif" fill="#4A4F4B">AppealLetter + source citations</text>
   </g>
 
   <g transform="translate(1280,555)">
@@ -83,9 +83,14 @@
   <line x1="1390" y1="625" x2="1390" y2="700" stroke="#1F4D2E" stroke-width="1.5"/>
   <polygon points="1386,698 1390,706 1394,698" fill="#1F4D2E"/>
 
-  <!-- ── Voice execution + tracking tier ───────────────────── -->
+  <!-- ── Approval + voice execution + tracking tier ───────── -->
+  <g transform="translate(980,650)">
+    <rect x="0" y="0" width="240" height="45" fill="#F2EFE7" stroke="#8B2E2A" stroke-width="1" stroke-dasharray="3,3"/>
+    <text x="14" y="20" font-size="12" fill="#8B2E2A" font-weight="500">HUMAN APPROVAL GATE</text>
+    <text x="14" y="36" font-size="10" font-family="Inter, sans-serif" fill="#4A4F4B">No filing action before review</text>
+  </g>
   <g transform="translate(1280,720)">
-    <text x="0" y="0" font-size="10" font-family="Inter, sans-serif" fill="#87877F" letter-spacing="2">⑥ VOICE EXECUTION</text>
+    <text x="0" y="0" font-size="10" font-family="Inter, sans-serif" fill="#87877F" letter-spacing="2">⑥ APPROVED VOICE EXECUTION</text>
     <rect x="0" y="10" width="220" height="60" fill="#F2EFE7" stroke="#8B2E2A" stroke-width="1.5"/>
     <text x="14" y="36" font-size="14" fill="#8B2E2A" font-weight="500">ElevenLabs CAI · Browser</text>
     <text x="14" y="54" font-size="11" font-family="Inter, sans-serif" fill="#4A4F4B">+ Twilio (production phone)</text>
@@ -119,7 +124,7 @@
     <text x="0" y="0" font-size="10" font-family="Inter, sans-serif" fill="#87877F" letter-spacing="2">CONTRACTS</text>
     <rect x="0" y="10" width="380" height="60" fill="white" stroke="#1F2421" stroke-width="1" stroke-dasharray="3,3"/>
     <text x="14" y="36" font-size="13" fill="#1F2421">Zod schemas at every lane boundary</text>
-    <text x="14" y="54" font-size="11" font-family="Inter, sans-serif" fill="#4A4F4B">DenialLetter · PolicyMatch · AppealLetter · VoiceScript · CallResult · TrackingPlan</text>
+    <text x="14" y="54" font-size="11" font-family="Inter, sans-serif" fill="#4A4F4B">EvidenceItem · CaseRun · AppealLetter · VoiceScript · CallResult · TrackingPlan</text>
   </g>
 
   <!-- Footer rule -->

@@ -21,8 +21,8 @@ const STEPS: PitchStep[] = [
   {
     kind: 'hook',
     title: 'PriorAuth Advocate',
-    subtitle: 'We fight insurance denials so patients don\'t have to.',
-    body: 'Administrative advocacy. Not medical advice. Built for the Google I/O Hackathon on the Gemini 3.5 Flash managed-agents stack.',
+    subtitle: 'We turn a denial notice into a source-backed appeal record.',
+    body: 'Administrative advocacy. Not medical advice. Every claim is traceable, every side effect is approved, and every replay is repeatable.',
   },
   {
     kind: 'stat',
@@ -42,7 +42,7 @@ const STEPS: PitchStep[] = [
     kind: 'story',
     title: 'Meet Rakesh.',
     subtitle: '32 · Crohn\'s disease · Aetna PPO through his employer',
-    body: 'His gastroenterologist prescribes Humira — the standard biologic. Aetna sends a denial: "Per Medical Policy 0341, azathioprine trial documented as 8 weeks; policy requires 12." Without Humira, Rakesh ends up in the ER multiple times a year. The fight to overturn this denial would normally take 6 weeks to 6 months.',
+    body: 'Aetna sends a denial: "Per Medical Policy 0341, documentation does not establish the cited requirement." The paperwork contains the facts needed to appeal, but the evidence is scattered across a notice, a policy bulletin, a letter, a call, and a deadline.',
   },
   {
     kind: 'asymmetry',
@@ -59,34 +59,34 @@ const STEPS: PitchStep[] = [
   },
   {
     kind: 'wedge',
-    title: 'Our wedge: end-to-end.',
-    subtitle: 'Photo to filed appeal in 90 seconds. n8n keeps fighting for 60 days.',
-    body: 'Counterforce drafts and coaches. PriorAuth Advocate drafts, files the call by phone, captures the confirmation number, schedules the follow-up timeline, and auto-escalates to IRO + State DOI if denied again.',
+    title: 'Our wedge: the evidence ledger.',
+    subtitle: 'Document to source-backed packet, approval gate, confirmation, and timeline.',
+    body: 'PriorAuth Advocate shows the exact denial and policy evidence behind the draft, asks a human to approve it, records a simulated or live filing, captures the confirmation number, and arms the administrative follow-up timeline.',
   },
   {
     kind: 'stack',
     title: 'Google managed-agents architecture.',
-    subtitle: '5 Gemini sub-agents · Cloud Healthcare FHIR R4 · ElevenLabs · n8n',
-    body: 'The first stack where this is buildable in a weekend. Sub-agents fan out in parallel under a planner agent that enforces strict Zod contracts. Real Cloud Healthcare API call. Real outbound voice. Durable long-horizon workflow.',
+    subtitle: 'Gemini · Antigravity contracts · Firestore · ElevenLabs · n8n',
+    body: 'Gemini handles extraction, policy grounding, drafting, and verification. Firestore preserves the case run. ElevenLabs speaks only after approval. n8n keeps the administrative timeline alive.',
   },
   {
     kind: 'demo-cue',
     title: 'Now watch it run.',
-    subtitle: 'Photo of an Aetna denial → live agent fleet → real phone call → confirmation A4-7821',
-    body: 'Switch to the 01 Demo tab and click Run multi-agent pipeline. Sub-30-second end-to-end.',
+    subtitle: 'Synthetic denial → evidence ledger → approval → recorded filing → confirmation A4-7821',
+    body: 'Switch to the 01 Demo tab, run the sample, inspect the sources, approve the packet, and run the deterministic replay. The same sequence can switch to live integrations.',
   },
   {
     kind: 'impact',
     title: '320,000 / year',
-    subtitle: '$640M – $1.6B in care delivered to patients who would have given up.',
-    body: '4.1M Medicare Advantage denials per year × even just 10% appeal rate × 80% overturn rate = 320K reversed denials. At $2K–$5K per disputed claim — that\'s the impact math.',
+    subtitle: '320,000 administrative cases with a complete, reviewable record.',
+    body: 'The first measurable product metric is not predicted approvals. It is completed evidence-ledger runs: source-backed packet, human approval, filing record, and scheduled next action.',
     source: 'KFF Feb 2026 · CMS MA denial data',
   },
   {
     kind: 'close',
     title: 'We don\'t coach the call.',
     subtitle: 'We make the call.',
-    body: 'And n8n keeps fighting for 60 days after.',
+    body: 'Every claim has a source. Every action has an owner. Every run can be replayed.',
   },
 ];
 
@@ -236,7 +236,7 @@ function CompetitiveSlide({ step }: { step: PitchStep }) {
         <div className="pa-card" style={{ borderLeft: '3px solid var(--pa-warn)' }}>
           <div className="pa-label" style={{ color: 'var(--pa-warn)', marginBottom: '0.5rem' }}>PAYER-SIDE AUTOMATION</div>
           <div className="pa-serif" style={{ fontSize: '1.2rem', marginBottom: '0.4rem' }}>Cohere · eviCore · Carelon · Optum</div>
-          <p style={{ fontSize: '0.92rem', color: 'var(--pa-ink-2)', lineHeight: 1.55 }}>The entire enterprise AI market is on the denial side. ProPublica revealed eviCore has "the dial" — internal AI tunable to raise denial rates. 3:1 ROI marketed to insurers.</p>
+          <p style={{ fontSize: '0.92rem', color: 'var(--pa-ink-2)', lineHeight: 1.55 }}>The entire enterprise AI market is on the denial side. ProPublica revealed eviCore has &quot;the dial&quot; — internal AI tunable to raise denial rates. 3:1 ROI marketed to insurers.</p>
         </div>
         <div className="pa-card" style={{ borderLeft: '3px solid var(--pa-ink-3)' }}>
           <div className="pa-label" style={{ marginBottom: '0.5rem' }}>PATIENT-SIDE COACHING</div>
@@ -257,10 +257,10 @@ function WedgeSlide({ step }: { step: PitchStep }) {
   const beats = [
     { num: '1', label: 'Snap photo', detail: 'Denial letter → multimodal Intake' },
     { num: '2', label: 'Quote the policy', detail: 'Gemini + RAG cite verbatim' },
-    { num: '3', label: 'Pull the chart', detail: 'Cloud Healthcare FHIR R4 live' },
-    { num: '4', label: 'Draft the letter', detail: 'Gemini structured output' },
-    { num: '5', label: 'Place the call', detail: 'ElevenLabs voice agent' },
-    { num: '6', label: 'Track 60 days', detail: 'n8n IRO + State DOI escalation' },
+    { num: '3', label: 'Verify sources', detail: 'Page-level evidence ledger' },
+    { num: '4', label: 'Draft the packet', detail: 'Gemini structured output' },
+    { num: '5', label: 'Approve and file', detail: 'Human gate → ElevenLabs' },
+    { num: '6', label: 'Track the case', detail: 'Firestore + n8n timeline' },
   ];
   return (
     <div style={{ padding: '3.5rem 3rem' }}>
@@ -292,12 +292,11 @@ function StackSlide({ step }: { step: PitchStep }) {
   const products = [
     { color: '#1F4D2E', name: 'Gemini 3.5 Flash', detail: 'Reasoning core · all 5 sub-agents · structured JSON', google: true },
     { color: '#1F4D2E', name: 'Managed Agents (Antigravity / Vertex pattern)', detail: 'Parallel fan-out · strict Zod contracts · run-state persistence', google: true },
-    { color: '#4285F4', name: 'Cloud Healthcare API', detail: 'FHIR R4 store · live patient pull · HIPAA-eligible', google: true },
+    { color: '#4285F4', name: 'Evidence Verifier', detail: 'Page citations · claim linking · safety gate', google: true },
     { color: '#1F4D2E', name: 'Cloud Run', detail: 'Backend planner · stateless · Application Default Credentials auth', google: true },
-    { color: '#4285F4', name: 'AI Studio + Imagen 3', detail: 'API key broker · prompt sandbox · deck hero illustration', google: true },
+    { color: '#4285F4', name: 'AI Studio + Firestore', detail: 'Prompt sandbox · durable CaseRun state', google: true },
     { color: '#C5663F', name: 'ElevenLabs Conversational AI', detail: 'Voice runtime · browser SDK + Twilio outbound · post-call webhook', google: false },
-    { color: '#EA4B71', name: 'n8n', detail: 'Durable workflow · Day 5/14/30 follow-ups · IRO + State DOI escalation', google: false },
-    { color: '#D04437', name: 'Gmail', detail: 'Status email · auto-sent on filed appeal · styled HTML template', google: true },
+    { color: '#EA4B71', name: 'n8n', detail: 'Day 5 / Day 14 / deadline follow-ups', google: false },
   ];
   return (
     <div style={{ padding: '3.5rem 3rem' }}>
@@ -322,7 +321,7 @@ function StackSlide({ step }: { step: PitchStep }) {
       </div>
 
       <div style={{ marginTop: '1.5rem', padding: '0.9rem 1.1rem', background: 'var(--pa-accent-bg)', borderLeft: '3px solid var(--pa-accent)', fontSize: '0.92rem', color: 'var(--pa-ink-2)' }}>
-        <strong style={{ color: 'var(--pa-accent)' }}>6 of 8 components are Google products.</strong> The two third-party pieces (ElevenLabs, n8n) integrate cleanly via Twilio + REST webhooks. The "managed agents" pattern is the heart of the architecture, fully aligned with the I/O managed-agents prize criterion.
+        <strong style={{ color: 'var(--pa-accent)' }}>6 of 8 components are Google products.</strong> The two third-party pieces (ElevenLabs, n8n) integrate cleanly via Twilio + REST webhooks. The &quot;managed agents&quot; pattern is the heart of the architecture, fully aligned with the I/O managed-agents prize criterion.
       </div>
     </div>
   );

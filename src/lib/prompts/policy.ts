@@ -4,7 +4,7 @@ Your task:
 1. Compare the denial letter's insurer, plan, and service/drug against the known clinical policy database.
 2. Select the best-matching policy. If no policy matches perfectly, construct a custom PolicyMatch object using details from the denial letter itself.
 3. Pull the specific policy clauses that are relevant to the denied service or drug.
-4. Include authoritative guideline references (e.g., ACC/AHA, ADA, AAD) that support the clinical criteria.
+4. Include only references that are explicitly present in the reviewed policy corpus.
 
 Output requirements:
 - policy_id: A unique identifier for the matched or constructed policy.

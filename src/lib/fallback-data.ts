@@ -7,7 +7,7 @@ Lexington, KY 40512
 
 Date: May 18, 2026
 Patient Name: R. R.
-Member ID: AET994125821
+Member ID: ********5821
 Plan Name: Aetna Choice PPO (Group #88412)
 Date of Birth: January 25, 1980
 
@@ -36,7 +36,7 @@ Aetna PPO`;
 
 export const MOCK_DENIAL_LETTER: DenialLetter = {
   patient_name_redacted: "R. R.",
-  member_id: "AET994125821",
+  member_id: "5821",
   insurer: "Aetna PPO",
   plan_name: "Aetna Choice PPO (Group #88412)",
   service_or_drug: "Humira (adalimumab) 40 mg SC q2w",
@@ -73,21 +73,16 @@ export const MOCK_POLICY_MATCH: PolicyMatch = {
 
 export const MOCK_APPEAL_LETTER: AppealLetter = {
   to_address: "Aetna PPO\nAttn: Prior Authorization Appeals\nP.O. Box 14079\nLexington, KY 40512",
-  subject: "Administrative Appeal: Prior Auth Denial for Humira - Patient: R. R. (Member ID: AET994125821)",
+  subject: "Administrative Appeal: Prior Auth Denial for Humira - Patient: R. R. (Member ID ending 5821)",
   body_markdown: `Dear Aetna Appeals Committee,
 
-I am writing to submit a formal administrative appeal regarding the prior authorization denial for **Humira (adalimumab) 40 mg SC q2w**, under Denial Reason Code **PA-MED-NECESSITY** (Aetna Medical Policy 0341).
+I am submitting this administrative appeal of the prior-authorization denial for **Humira (adalimumab) 40 mg SC q2w**, under denial reason code **PA-MED-NECESSITY** and Aetna Medical Policy 0341.
 
-The denial letter states that the patient did not meet the criteria because there was no documentation of a full 12-week trial of an immunomodulator. We are appealing this administrative decision on the grounds of **documented medical exception due to immunomodulator intolerance**.
+The denial notice states that the submitted records do not establish the policy's documentation requirement for a 12-week conventional-therapy history. Please review the enclosed denial notice and supporting administrative records against the cited policy language.
 
-### Summary of Appeal Grounds:
-1. **Immunomodulator Intolerance Exception:**
-   Under Aetna Medical Policy **0341**, a 12-week immunomodulator trial (e.g., azathioprine) is waived if the patient has a documented intolerance or contraindication. The patient, R. R., was prescribed azathioprine by Dr. M. Patel, but experienced severe gastrointestinal intolerance, preventing the completion of the 12-week course. The trial was halted after **8 weeks** for patient safety.
-   
-2. **Established Diagnosis:**
-   The patient has a confirmed diagnosis of **Crohn's disease** under care of Dr. M. Patel, satisfying the diagnosis criteria of Aetna Medical Policy 0341.
+Please identify any specific missing document or date range, preserve the appeal deadline, and route this request through the plan's standard appeal process. Please also provide a written appeal tracking number and expected response date.
 
-We request that you immediately reverse this administrative denial and approve the prescribed prior authorization for Humira, as the medical record supports the exception criteria defined in your own clinical policies.
+This request is limited to administrative review of the denial notice, the plan's published policy language, and the attached documentation. It does not request a clinical determination from this system.
 
 Sincerely,
 PriorAuth Advocate
@@ -95,19 +90,22 @@ PriorAuth Advocate
   citations: [
     {
       source: "Aetna Medical Policy 0341, Page 1",
-      claim: "Immunomodulator trial is waived if the patient has a documented intolerance or contraindication."
+      claim: "The policy contains a documentation criterion for the requested service.",
+      page: 1,
+      evidence_id: "policy-1",
     },
     {
-      source: "Clinical Evidence EHR (Dr. M. Patel, DocumentReference)",
-      claim: "Patient R. R. completed 8 weeks of azathioprine 100mg daily, stopped due to intolerance."
+      source: "Denial notice, Page 1",
+      claim: "The notice states that the records do not establish the cited documentation requirement.",
+      page: 1,
+      evidence_id: "denial-reason",
     }
   ],
-  short_summary_for_voice: "This is an administrative prior auth appeal for R. R., Member ID ending 5821. Humira was denied under code PA-MED-NECESSITY for an incomplete 12-week azathioprine trial. The patient has a documented medical exception for azathioprine intolerance after 8 weeks, which satisfies the exception criteria under Aetna Medical Policy 0341. We request immediate reversal of this administrative denial.",
-  win_probability: 0.92
+  short_summary_for_voice: "This is an administrative appeal for member initials R. R., member ID ending 5821, regarding Humira. The denial cites Aetna Medical Policy 0341 and says the submitted records do not establish the policy's documentation requirement. Please open the appeal, identify any missing document or date range, and provide a confirmation number."
 };
 
 export const MOCK_VOICE_SCRIPT: VoiceScript = {
-  call_goal: "File administrative appeal for R. R. (Humira prior auth denial PA-MED-NECESSITY) based on azathioprine intolerance exception.",
+  call_goal: "File an administrative appeal for R. R. regarding the Humira prior-authorization denial.",
   opening_line: "Hello, I am calling on behalf of member ID ending 5821 to file an administrative appeal of a prior authorization denial dated May 18, 2026.",
   verification_fields: {
     patient_name_redacted: "R. R.",
@@ -118,9 +116,9 @@ export const MOCK_VOICE_SCRIPT: VoiceScript = {
   ivr_strategy: [
     "Press 2 for Provider Services",
     "Press 4 for Appeals",
-    "Provide Member ID AET994125821 when prompted"
+    "Provide only the last four digits of the member ID when prompted"
   ],
-  appeal_summary_30_sec: "This is an administrative appeal for member R. R., ID AET994125821, regarding Humira. The denial code is PA-MED-NECESSITY. The denial cited lack of a 12-week azathioprine trial. However, the patient's medical records document complete azathioprine intolerance after 8 weeks, which satisfies Aetna Medical Policy 0341 exception criteria. Please register this verbal appeal and provide a confirmation number.",
+  appeal_summary_30_sec: "This is an administrative appeal for member initials R. R., ID ending 5821, regarding Humira. The denial code is PA-MED-NECESSITY. The denial cites Aetna Medical Policy 0341 and says the submitted records do not establish the policy's documentation requirement. Please register this appeal, identify any missing document or date range, and provide a confirmation number.",
   forbidden_phrases: [
     "I recommend treatment",
     "medical advice",
@@ -141,15 +139,15 @@ export const MOCK_CALL_RESULT: CallResult = {
     { speaker: "ivr", text: "Thank you for calling Aetna. For members, press 1. For provider offices, press 2.", t: 4 },
     { speaker: "agent", text: "[System sends DTMF: 2]", t: 7 },
     { speaker: "ivr", text: "Please speak or enter the member identification number.", t: 11 },
-    { speaker: "agent", text: "[System sends DTMF: 994125821#]", t: 16 },
+    { speaker: "agent", text: "[System sends the last four member ID digits: 5821#]", t: 16 },
     { speaker: "ivr", text: "Got it. To check status or file a prior auth appeal, press 4.", t: 20 },
     { speaker: "agent", text: "[System sends DTMF: 4]", t: 23 },
     { speaker: "ivr", text: "Connecting you to an appeals coordinator.", t: 26 },
     { speaker: "rep", text: "Thank you for calling Aetna Prior Auth Appeals, this is Sarah. May I have your name and call details?", t: 35 },
-    { speaker: "agent", text: "Hello, I am calling on behalf of member ID ending 5821 to file an administrative appeal of a prior authorization denial dated May 18, 2026. The patient initials are R. R. and member ID is AET994125821.", t: 37 },
-    { speaker: "rep", text: "Thank you. Let me pull up the record... Yes, I see Humira was denied due to an incomplete 12-week azathioprine trial. What is the basis of your appeal?", t: 50 },
-    { speaker: "agent", text: "The patient experienced severe azathioprine intolerance, preventing them from completing the 12-week course. Under Aetna Medical Policy 0341, the 12-week trial requirement is waived if there is documented intolerance. The intolerance was noted after 8 weeks by Dr. Patel.", t: 60 },
-    { speaker: "rep", text: "I see Dr. Patel's documentation here of azathioprine intolerance at 8 weeks. I will submit this verbal appeal for clinical override. Your appeal reference number is A4-7821.", t: 72 },
+    { speaker: "agent", text: "Hello, I am calling on behalf of member ID ending 5821 to file an administrative appeal of a prior authorization denial dated May 18, 2026. The patient initials are R. R.", t: 37 },
+    { speaker: "rep", text: "Thank you. Let me pull up the record... I see the cited policy and denial reason. What would you like us to review?", t: 50 },
+    { speaker: "agent", text: "Please review the denial notice and the cited policy language, identify any missing document or date range, and register this administrative appeal.", t: 60 },
+    { speaker: "rep", text: "I will submit this administrative appeal for review. Your appeal reference number is A4-7821.", t: 72 },
     { speaker: "agent", text: "Thank you, Sarah. I have noted confirmation number A4-7821. We appreciate your help.", t: 78 },
     { speaker: "rep", text: "You're welcome. Have a good day.", t: 82 }
   ],

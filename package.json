@@ -6,12 +6,17 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test src/lib/*.test.ts",
     "check-env": "tsx scripts/check-env.ts",
-    "seed-fhir": "tsx scripts/seed-fhir.ts",
-    "test-pipeline": "tsx scripts/test-pipeline.ts"
+    "test-pipeline": "tsx scripts/test-pipeline.ts",
+    "demo:replay": "tsx scripts/run-replay.ts",
+    "demo:record": "tsx scripts/record-demo.ts"
   },
   "dependencies": {
     "@elevenlabs/react": "^1.6.3",
+    "@google-cloud/firestore": "^7.11.6",
     "@google/genai": "^2.6.0",
     "cheerio": "^1.2.0",
     "dotenv": "^17.4.2",
@@ -27,6 +32,8 @@
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "eslint": "^8.57.1",
+    "eslint-config-next": "^15.5.23",
     "tailwindcss": "^4",
     "tsx": "^4.22.3",
     "typescript": "^5"

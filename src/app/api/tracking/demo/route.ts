@@ -6,24 +6,27 @@ export async function POST(request: NextRequest) {
   try {
     const callResult = await request.json().catch(() => null);
 
-    const now = new Date().toISOString();
+    const filedAt = callResult?.filed_at_iso || new Date().toISOString();
+    const filedDate = new Date(filedAt);
     const deadline = callResult?.appeal_deadline_iso || new Date(Date.now() + 180 * 24 * 60 * 60 * 1000).toISOString(); // 180 days from now
+    const day5 = new Date(filedDate.getTime() + 5 * 24 * 60 * 60 * 1000).toISOString();
+    const day14 = new Date(filedDate.getTime() + 14 * 24 * 60 * 60 * 1000).toISOString();
     
     // Create a dynamic tracking plan based on the call filing status
     const trackingPlan = {
-      run_id: callResult?.conversation_id || MOCK_TRACKING_PLAN.run_id,
-      filed_at_iso: now,
+      run_id: callResult?.run_id || callResult?.conversation_id || MOCK_TRACKING_PLAN.run_id,
+      filed_at_iso: filedAt,
       appeal_deadline_iso: deadline,
-      next_action_iso: new Date(Date.now() + 15 * 24 * 60 * 60 * 1000).toISOString(), // 15 days from now
+      next_action_iso: day5,
       followups: [
         {
-          at_iso: new Date(Date.now() + 15 * 24 * 60 * 60 * 1000).toISOString(),
+          at_iso: day5,
           task: 'status_call',
           owner: 'n8n',
           status: 'scheduled'
         },
         {
-          at_iso: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
+          at_iso: day14,
           task: 'fax_refile',
           owner: 'user',
           status: 'waiting'

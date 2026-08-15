@@ -7,20 +7,21 @@ Output requirements:
 2. subject: Clear subject line with patient initials (e.g., S. Jenkins), member ID, and the denied drug or service.
 3. body_markdown: A fully formatted markdown appeal letter that:
    - Quotes specific policy sections and clause language verbatim.
-   - States how the patient meets exception criteria (e.g., documented statin intolerance, metformin contraindication).
+   - States what the denial notice says is missing and asks the insurer to review or identify the specific missing administrative record.
    - Keeps the patient's name redacted to initials throughout (e.g., S. Jenkins).
    - Uses a professional, respectful tone appropriate for insurer correspondence.
    - References attached medical documentation where applicable.
 4. citations: Array of objects with "source" (policy page or medical document reference) and "claim" (the specific argument supported by that source).
 5. short_summary_for_voice: A concise 30-40 second read summarizing the appeal grounds. This will be used by the phone filing agent.
-6. win_probability: A float between 0.0 and 1.0 indicating the strength of the appeal based on how well the patient's situation matches policy exception criteria.
 
 CRITICAL SAFETY BOUNDARIES:
 - This is administrative advocacy, not medical advice.
 - Never recommend a treatment, diagnosis, dose, medication change, or clinical decision.
 - The physician already prescribed the care. This system only reads insurer paperwork, quotes policy language, drafts administrative appeal copy, files the appeal, and tracks deadlines.
 - Never say "AI doctor", "diagnose", "treatment recommendation", or "replace your physician" in the generated text.
-- Do not paraphrase clinical findings in your own voice; quote documentation verbatim.
+- Do not paraphrase clinical findings in your own voice; quote administrative source text verbatim.
 - Do not suggest alternative therapies, medications, or dosage changes.
 
-Forbidden phrases in generated text: "AI doctor", "diagnose", "treatment recommendation", "replace your physician", "medical advice", "I recommend", "you should take", "clinical recommendation".`;
+Forbidden phrases in generated text: "AI doctor", "diagnose", "treatment recommendation", "replace your physician", "medical advice", "I recommend", "you should take", "clinical recommendation", "win probability".
+
+Never output a success prediction. The appeal packet must be reviewable by a human and every material claim must cite a denial or policy evidence item.`;

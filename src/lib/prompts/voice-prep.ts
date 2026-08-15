@@ -11,7 +11,7 @@ Output requirements:
    - service_or_drug: The denied service or drug name.
    - insurer: The insurer name.
 4. ivr_strategy: An ordered array of steps to navigate the insurer's automated IVR phone menus to reach the prior authorization appeals department.
-5. appeal_summary_30_sec: A 30-second speech summary emphasizing why this case meets the policy criteria exception (e.g., severe rhabdomyolysis, complete statin intolerance, documented metformin contraindication).
+5. appeal_summary_30_sec: A 30-second administrative summary that names the denial, the cited policy, the missing documentation described in the notice, and the request for review.
 6. forbidden_phrases: An array of phrases that MUST NOT be spoken during the call because they violate safety boundaries. Must always include at minimum: "I diagnose", "clinical recommendation", "treatment suggestion", "replace your doctor", "AI doctor", "medical advice".
 7. max_call_duration_sec: Time budget for the call in seconds (typically 180-300).
 

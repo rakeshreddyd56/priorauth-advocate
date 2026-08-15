@@ -3,6 +3,7 @@ import { MOCK_CALL_RESULT } from '@/lib/fallback-data';
 import { verifyEnv } from '@/lib/env';
 import { rememberCallResult, rememberCallContext } from '@/lib/call-store';
 import { CallResultSchema } from '@/lib/schemas';
+import { getRun } from '@/lib/run-store';
 
 // Canonical simulated call result for the stage-fallback path.
 // Same shape ElevenLabs's webhook would return — UI flow is identical.
@@ -29,6 +30,11 @@ export async function POST(request: NextRequest) {
   try {
     const body = await request.json().catch(() => ({}));
     const { voiceScript, denialLetter } = body;
+    if (body.run_id) {
+      const run = getRun(body.run_id);
+      if (!run) return NextResponse.json({ error: 'Run not found' }, { status: 404 });
+      if (run.status !== 'approved') return NextResponse.json({ error: 'Human approval is required before filing' }, { status: 409 });
+    }
 
     // Stage-fallback short-circuit: when DEMO_FORCE_SIMULATE=1, skip
     // ElevenLabs entirely and inject the canonical CallResult into the
@@ -135,8 +141,8 @@ export async function POST(request: NextRequest) {
 
         // Persist DenialLetter context so the post-call webhook can enrich
         // the CallResult forwarded to n8n with patient/policy/drug details.
-        rememberCallContext(convIdOut, { denialLetter, voiceScript });
-        if (callSidOut) rememberCallContext(callSidOut, { denialLetter, voiceScript });
+        rememberCallContext(convIdOut, { denialLetter, voiceScript, run_id: body.run_id });
+        if (callSidOut) rememberCallContext(callSidOut, { denialLetter, voiceScript, run_id: body.run_id });
 
         return NextResponse.json({
           call_sid: callSidOut,

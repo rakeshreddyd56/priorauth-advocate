@@ -12,7 +12,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'denial and policy are required' }, { status: 400 });
     }
 
-    const { denial, policy, clinical_evidence } = body;
+    const { denial, policy } = body;
     const apiKey = process.env.GEMINI_API_KEY;
     const isDemoMode = process.env.DEMO === '1' || !apiKey;
 
@@ -33,12 +33,8 @@ ${JSON.stringify(denial, null, 2)}
 
 MATCHED POLICY:
 ${JSON.stringify(policy, null, 2)}
-${clinical_evidence ? `
 
-CLINICAL EVIDENCE (corroborated via Cloud Healthcare API FHIR R4):
-${JSON.stringify(clinical_evidence, null, 2)}` : ''}
-
-Use the patient's initials from denial.patient_name_redacted (e.g. "R. R.") in the letter subject and body. Cite at least one clinical_criteria item verbatim from the matched policy. If clinical evidence is present, reference the corroborated fact ("documented in the patient's medical record via the prescribing physician's EHR — Cloud Healthcare API FHIR R4").`;
+Use the patient's initials from denial.patient_name_redacted (e.g. "R. R.") in the letter subject and body. Quote the denial reason and at least one policy clause. Ask the insurer to identify any missing administrative document or date range. Do not state or predict whether the request will be approved.`;
 
     const response = await ai.models.generateContent({
       model: GEMINI_MODEL,
@@ -59,14 +55,15 @@ Use the patient's initials from denial.patient_name_redacted (e.g. "R. R.") in t
                 properties: {
                   source: { type: 'STRING' },
                   claim: { type: 'STRING' },
+                  page: { type: 'INTEGER' },
+                  evidence_id: { type: 'STRING' },
                 },
                 required: ['source', 'claim'],
               },
             },
             short_summary_for_voice: { type: 'STRING' },
-            win_probability: { type: 'NUMBER' },
           },
-          required: ['to_address', 'subject', 'body_markdown', 'citations', 'short_summary_for_voice', 'win_probability'],
+          required: ['to_address', 'subject', 'body_markdown', 'citations', 'short_summary_for_voice'],
         },
       },
     });

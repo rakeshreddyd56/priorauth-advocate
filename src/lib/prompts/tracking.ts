@@ -17,7 +17,7 @@ Output requirements:
    - external_review_packet: Whether an external review packet has been assembled.
 
 Scheduling guidelines:
-- First status_call: 15 days after filing.
+- First status_call: 5 days after filing.
 - fax_refile: 30 days after filing if no response.
 - state_complaint: At the appeal deadline if still unresolved.
 - Adjust timings if the insurer specifies different response windows.

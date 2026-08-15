@@ -26,7 +26,16 @@ export async function POST(request: NextRequest) {
     const policyData = await policyRes.json();
     const policySource = policyRes.headers.get('X-Lane-Source') || 'unknown';
 
-    // Step 3: Appeal Letter Drafting
+    // Step 3: Evidence verification
+    const verifyRes = await fetch(`${origin}/api/run/verify`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ denial: intakeData, policy: policyData }),
+    });
+    if (!verifyRes.ok) throw new Error('Evidence verification stage failed');
+    const verifyData = await verifyRes.json();
+
+    // Step 4: Appeal Letter Drafting
     const draftRes = await fetch(`${origin}/api/run/draft`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -36,7 +45,7 @@ export async function POST(request: NextRequest) {
     const draftData = await draftRes.json();
     const draftSource = draftRes.headers.get('X-Lane-Source') || 'unknown';
 
-    // Step 4: Voice Script Generation
+    // Step 5: Voice Script Generation
     const voiceScriptRes = await fetch(`${origin}/api/run/voice-script`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -49,6 +58,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       intake: { data: intakeData, source: intakeSource },
       policy: { data: policyData, source: policySource },
+      evidence: verifyData,
       draft: { data: draftData, source: draftSource },
       voiceScript: { data: voiceScriptData, source: voiceScriptSource },
     });
