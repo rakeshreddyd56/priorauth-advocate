@@ -1,0 +1,54 @@
+{
+  "name": "PriorAuth Tracking",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "priorauth/call-result",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "priorauth-webhook",
+      "name": "Call Result Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [0, 0],
+      "webhookId": "priorauth-call-result"
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $input.first().json;\nconst body = input.body ?? input;\nconst filedAt = new Date(body.filed_at_iso ?? new Date().toISOString());\nconst deadline = body.appeal_deadline_iso ?? new Date(filedAt.getTime() + 30 * 86400000).toISOString();\nconst plusDays = (days) => new Date(filedAt.getTime() + days * 86400000).toISOString();\nconst filed = body.call_status === 'filed' || body.call_result?.status === 'filed';\nreturn [{ json: {\n  run_id: String(body.run_id ?? 'run-n8n'),\n  filed_at_iso: filedAt.toISOString(),\n  appeal_deadline_iso: deadline,\n  next_action_iso: plusDays(5),\n  followups: [\n    { at_iso: plusDays(5), task: 'status_call', owner: 'n8n', status: filed ? 'scheduled' : 'waiting' },\n    { at_iso: plusDays(14), task: 'fax_refile', owner: 'user', status: 'scheduled' },\n    { at_iso: deadline, task: 'state_complaint', owner: 'user', status: 'scheduled' }\n  ],\n  escalation_ready: { state_complaint: true, external_review_packet: false }\n} }];"
+      },
+      "id": "priorauth-plan",
+      "name": "Construct TrackingPlan",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [260, 0]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json) }}",
+        "options": {}
+      },
+      "id": "priorauth-response",
+      "name": "Return TrackingPlan",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [520, 0]
+    }
+  ],
+  "connections": {
+    "Call Result Webhook": {
+      "main": [[{ "node": "Construct TrackingPlan", "type": "main", "index": 0 }]]
+    },
+    "Construct TrackingPlan": {
+      "main": [[{ "node": "Return TrackingPlan", "type": "main", "index": 0 }]]
+    }
+  },
+  "active": false,
+  "settings": { "executionOrder": "v1" },
+  "versionId": "priorauth-tracking-v1",
+  "meta": { "templateCredsSetupCompleted": true },
+  "tags": []
+}
