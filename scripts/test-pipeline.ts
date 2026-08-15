@@ -62,6 +62,10 @@ async function main() {
   const callOk = call.status === 200 && call.body?.callResult?.confirmation_number === 'A4-7821';
   results.push({ lane: 'Replay Call', pass: !!callOk, ms: call.ms, detail: callOk ? 'A4-7821' : `status=${call.status}` });
 
+  const replay = callOk ? await post(`${BASE}/api/call/simulate`, { run_id: runResponse.body.run_id, conversation_id: `test-${Date.now()}` }) : { status: 0, body: {}, ms: 0 };
+  const replayOk = replay.status === 200 && replay.body?.mode === 'simulated-replay' && replay.body?.callResult?.confirmation_number === 'A4-7821';
+  results.push({ lane: 'Replay Idempotency', pass: !!replayOk, ms: replay.ms, detail: replayOk ? 'existing filing reused' : `status=${replay.status}` });
+
   finish(results);
 }
 

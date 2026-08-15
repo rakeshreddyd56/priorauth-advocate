@@ -3,15 +3,16 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { 
   Upload, CheckCircle, FileText, PhoneCall, Calendar, 
-  ChevronRight, Shield, Activity, Clock, ExternalLink, 
-  AlertTriangle, Play, Square, User, Sparkles, Cpu, 
-  Database, Server, Check, ArrowRight, Mail, Copy
+  ChevronRight, AlertTriangle, Play, Square, Check, Mail, Copy,
+  RotateCcw, LockKeyhole, Timer, ScrollText, Radio
 } from 'lucide-react';
 import { SAMPLE_DENIAL_LETTER_TEXT } from '@/lib/fallback-data';
 import ArchitectureFlow from '@/components/ArchitectureFlow';
 import InteractivePitch from '@/components/InteractivePitch';
-import { DenialLetter, PolicyMatch, AppealLetter, VoiceScript, CallResult, TrackingPlan } from '@/lib/schemas';
+import { DenialLetter, PolicyMatch, AppealLetter, VoiceScript, CallResult, TrackingPlan, RunEvent } from '@/lib/schemas';
 import { ConversationProvider, useConversation } from '@elevenlabs/react';
+
+type ReplayStage = 'idle' | 'dialing' | 'connected' | 'filing' | 'confirmation' | 'complete' | 'failed';
 
 export default function HomeWrapper() {
   return (
@@ -47,8 +48,15 @@ function Home() {
   const [callState, setCallState] = useState<'idle' | 'calling' | 'connected' | 'completed' | 'failed'>('idle');
   const [callSegments, setCallSegments] = useState<any[]>([]);
   const [activeSegmentIndex, setActiveSegmentIndex] = useState(0);
+  const [replayTotalSegments, setReplayTotalSegments] = useState(0);
   const [confirmationNumber, setConfirmationNumber] = useState<string | null>(null);
   const callStartTimeRef = useRef<number>(0);
+  const replayTimersRef = useRef<number[]>([]);
+  const replayCancelledRef = useRef(false);
+  const [simulationStage, setSimulationStage] = useState<ReplayStage>('idle');
+  const [runEvents, setRunEvents] = useState<RunEvent[]>([]);
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const runStartedAtRef = useRef<number | null>(null);
 
   // ElevenLabs browser conversation
   const conversation = useConversation({
@@ -66,9 +74,11 @@ function Home() {
     onConnect: () => {
       callStartTimeRef.current = Date.now();
       setCallState('connected');
+      setSimulationStage('connected');
     },
     onDisconnect: () => {
       setCallState('completed');
+      setSimulationStage('complete');
       // Extract confirmation number from collected transcript
       setCallSegments(prev => {
         const allText = prev.map(s => s.text).join(' ');
@@ -83,6 +93,7 @@ function Home() {
     onError: (err: any) => {
       console.error('ElevenLabs conversation error:', err);
       setCallState('failed');
+      setSimulationStage('failed');
     },
   });
 
@@ -97,6 +108,48 @@ function Home() {
   const handleUseSample = () => {
     setDenialText(SAMPLE_DENIAL_LETTER_TEXT);
     setUploadError(null);
+    (window as any).__uploadedDocument = null;
+  };
+
+  const clearReplayTimers = () => {
+    replayTimersRef.current.forEach((timer) => window.clearTimeout(timer));
+    replayTimersRef.current = [];
+  };
+
+  const waitForReplay = (duration: number) => new Promise<void>((resolve) => {
+    const timer = window.setTimeout(() => {
+      replayTimersRef.current = replayTimersRef.current.filter((item) => item !== timer);
+      resolve();
+    }, duration);
+    replayTimersRef.current.push(timer);
+  });
+
+  const resetWorkspace = () => {
+    clearReplayTimers();
+    replayCancelledRef.current = true;
+    setDenialText('');
+    setUploadError(null);
+    setIsProcessing(false);
+    setCurrentLane('idle');
+    setEvidenceData(null);
+    setSelectedEvidenceId(null);
+    setCaseId(null);
+    setRunId(null);
+    setApproved(false);
+    setIntakeData(null);
+    setPolicyData(null);
+    setDraftData(null);
+    setVoiceScriptData(null);
+    setCallState('idle');
+    setCallSegments([]);
+    setActiveSegmentIndex(0);
+    setReplayTotalSegments(0);
+    setConfirmationNumber(null);
+    setTrackingPlan(null);
+    setSimulationStage('idle');
+    setRunEvents([]);
+    setElapsedSeconds(0);
+    runStartedAtRef.current = null;
     (window as any).__uploadedDocument = null;
   };
 
@@ -133,11 +186,18 @@ function Home() {
   const runPipeline = async () => {
     if (!denialText.trim()) return;
 
+    clearReplayTimers();
+    replayCancelledRef.current = false;
+    runStartedAtRef.current = Date.now();
+    setElapsedSeconds(0);
     setIsProcessing(true);
     setCallState('idle');
     setCallSegments([]);
+    setReplayTotalSegments(0);
     setConfirmationNumber(null);
     setTrackingPlan(null);
+    setSimulationStage('idle');
+    setRunEvents([]);
     setEvidenceData(null);
     setSelectedEvidenceId(null);
     setCaseId(null);
@@ -238,6 +298,7 @@ function Home() {
       if (!runRes.ok) throw new Error('Could not persist review run');
       const run = await runRes.json();
       setRunId(run.run_id);
+      setRunEvents(run.events || []);
 
       setCurrentLane('idle');
     } catch (error: any) {
@@ -254,14 +315,20 @@ function Home() {
   // Gemini-written script, same post-call webhook flow. No phone, no Twilio.
   const startCallSimulation = async () => {
     if (!voiceScriptData || !approved || !runId) return;
+    clearReplayTimers();
+    replayCancelledRef.current = false;
     setCallState('calling');
     setCallSegments([]);
+    setActiveSegmentIndex(0);
+    setReplayTotalSegments(0);
     setConfirmationNumber(null);
     setTrackingPlan(null);
+    setSimulationStage('dialing');
 
     try {
       if (runMode === 'replay') {
-        await new Promise(r => setTimeout(r, 900));
+        await waitForReplay(700);
+        if (replayCancelledRef.current) return;
         const replayRes = await fetch('/api/call/simulate', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -270,11 +337,34 @@ function Home() {
         if (!replayRes.ok) throw new Error('Replay call failed');
         const replayPayload = await replayRes.json();
         const replayResult = replayPayload.callResult;
-        setCallSegments(replayResult.transcript_segments || []);
+        const segments = replayResult.transcript_segments || [];
+        setReplayTotalSegments(segments.length);
+        setCallState('connected');
+        setSimulationStage('connected');
+        let previousTimestamp = 0;
+        for (let index = 0; index < segments.length; index += 1) {
+          const segment = segments[index];
+          const gap = Math.min(800, Math.max(280, ((segment.t || 0) - previousTimestamp) * 45));
+          await waitForReplay(gap);
+          if (replayCancelledRef.current) return;
+          setCallSegments((previous) => [...previous, segment]);
+          setActiveSegmentIndex(index + 1);
+          previousTimestamp = segment.t || previousTimestamp;
+          if (index >= segments.length - 3) setSimulationStage('confirmation');
+          else if (index >= 3) setSimulationStage('filing');
+        }
+        await waitForReplay(500);
+        if (replayCancelledRef.current) return;
         setConfirmationNumber(replayResult.confirmation_number || null);
         setCallState('completed');
-        if (replayPayload.run?.tracking_plan) setTrackingPlan(replayPayload.run.tracking_plan);
-        else await retrieveTrackingPlan({ ...replayResult, run_id: runId, appeal_deadline_iso: intakeData?.data?.appeal_deadline_iso });
+        setSimulationStage('complete');
+        if (replayPayload.run?.events) setRunEvents(replayPayload.run.events);
+        await retrieveTrackingPlan({
+          ...replayResult,
+          run_id: runId,
+          filed_at_iso: replayPayload.run?.tracking_plan?.filed_at_iso,
+          appeal_deadline_iso: intakeData?.data?.appeal_deadline_iso,
+        });
         return;
       }
 
@@ -307,6 +397,7 @@ function Home() {
     } catch (err: any) {
       console.error('Browser conversation failed:', err);
       setCallState('failed');
+      setSimulationStage('failed');
     }
   };
 
@@ -318,11 +409,20 @@ function Home() {
       body: JSON.stringify({ approved_by: 'demo-reviewer' }),
     });
     if (!response.ok) return;
-    setApproved(true);
+    const run = await response.json();
+    setApproved(run.status === 'approved');
+    setRunEvents(run.events || []);
   };
 
   // Allow user to hang up mid-conversation
   const endCall = async () => {
+    clearReplayTimers();
+    replayCancelledRef.current = true;
+    if (runMode === 'replay') {
+      setCallState('failed');
+      setSimulationStage('failed');
+      return;
+    }
     try {
       await conversation.endSession();
     } catch (e) {
@@ -361,11 +461,19 @@ function Home() {
   // Clean intervals on unmount
   useEffect(() => {
     return () => {
-      if ((window as any).__dialInterval) {
-        clearInterval((window as any).__dialInterval);
-      }
+      clearReplayTimers();
+      replayCancelledRef.current = true;
     };
   }, []);
+
+  useEffect(() => {
+    const runIsActive = isProcessing || callState === 'calling' || callState === 'connected' || isTrackingLoading;
+    if (!runStartedAtRef.current || !runIsActive) return;
+    const timer = window.setInterval(() => {
+      if (runStartedAtRef.current) setElapsedSeconds(Math.floor((Date.now() - runStartedAtRef.current) / 1000));
+    }, 250);
+    return () => window.clearInterval(timer);
+  }, [isProcessing, callState, isTrackingLoading]);
 
   // Simple Markdown to HTML parser
   const renderMarkdown = (md: string) => {
@@ -453,11 +561,32 @@ function Home() {
   const laneClass = (done: boolean, running: boolean) =>
     done ? 'pa-lane is-done' : running ? 'pa-lane is-running' : 'pa-lane';
 
+  const completedStages = [intakeData, policyData, evidenceData, draftData, voiceScriptData, trackingPlan].filter(Boolean).length;
+  const pipelineProgress = Math.round((completedStages / 6) * 100);
+  const pipelineStatus = isProcessing
+    ? `Running ${currentLane === 'verify' ? 'evidence verification' : currentLane || 'pipeline'}…`
+    : trackingPlan
+      ? 'Filed · follow-up timeline armed'
+      : runId
+        ? 'Review required before filing'
+        : denialText
+          ? 'Ready to run'
+          : 'Awaiting a denial document';
+  const simulationCopy: Record<ReplayStage, string> = {
+    idle: 'Executor locked until packet approval',
+    dialing: 'Opening synthetic insurer line',
+    connected: 'Connected to owned fake-insurer simulation',
+    filing: 'Reading the source-backed administrative script',
+    confirmation: 'Repeating confirmation number for verification',
+    complete: 'Simulation complete · no real insurer contacted',
+    failed: 'Simulation stopped · run can be replayed',
+  };
+
   return (
     <div style={{ minHeight: '100vh', background: 'var(--pa-bg)' }}>
       {/* ── Brand strip ────────────────────────────────────────────── */}
       <header style={{ borderBottom: '1px solid var(--pa-rule-soft)', background: 'var(--pa-bg)' }}>
-        <div style={{ maxWidth: '1440px', margin: '0 auto', padding: '0.9rem 2rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+        <div className="pa-header-inner" style={{ maxWidth: '1440px', margin: '0 auto', padding: '0.9rem 2rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.9rem' }}>
             <div style={{
               width: '1.8rem', height: '1.8rem', borderRadius: '50%',
@@ -470,7 +599,7 @@ function Home() {
               <div className="pa-label" style={{ marginTop: '0.2rem', letterSpacing: '0.12em' }}>Administrative advocacy · not medical advice</div>
             </div>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+          <div className="pa-header-nav" style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
             {(['dashboard', 'pitch', 'architecture'] as const).map(tab => (
               <button
                 key={tab}
@@ -535,10 +664,10 @@ function Home() {
         <>
 
       {/* ── Main grid ───────────────────────────────────────────────── */}
-      <main style={{ maxWidth: '1440px', margin: '0 auto', padding: '2rem', display: 'grid', gridTemplateColumns: '1fr 1.05fr 1.2fr', gap: '1.5rem' }}>
+      <main className="pa-main-grid">
 
         {/* ─── LEFT COLUMN: Denial letter input + view ─── */}
-        <section style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+        <section className="pa-denial-column" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
           <div className="pa-label">01 · Denial letter</div>
 
           {!intakeData ? (
@@ -624,11 +753,30 @@ function Home() {
         </section>
 
         {/* ─── CENTER COLUMN: Pipeline lanes ─── */}
-        <section style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+        <section className="pa-pipeline-column" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: '0.7rem' }}>
             <div className="pa-label">02 · Evidence pipeline</div>
             <div className="pa-label" style={{ color: runMode === 'replay' ? 'var(--pa-accent)' : 'var(--pa-warn)' }}>
               {runId ? `${runMode.toUpperCase()} · ${runId}` : 'READY'}
+            </div>
+          </div>
+
+          <div className="pa-run-console">
+            <div className="pa-run-console-topline">
+              <div>
+                <div className="pa-label">Run console</div>
+                <div className="pa-run-status"><span className={`pa-status-dot ${isProcessing ? 'is-live' : trackingPlan ? 'is-complete' : ''}`} />{pipelineStatus}</div>
+              </div>
+              <div className="pa-run-meta">
+                <span className={`pa-mode-chip ${runMode}`}>{runId ? runMode.toUpperCase() : 'READY'}</span>
+                {runId && <span className="pa-mono">{runId}</span>}
+              </div>
+            </div>
+            <div className="pa-progress-track"><div className="pa-progress-fill" style={{ width: `${pipelineProgress}%` }} /></div>
+            <div className="pa-run-console-bottomline">
+              <span>{completedStages}/6 stages observed</span>
+              <span><Timer size={12} /> {elapsedSeconds}s elapsed</span>
+              {runMode === 'replay' && <span><Radio size={12} /> deterministic fixture</span>}
             </div>
           </div>
 
@@ -708,6 +856,11 @@ function Home() {
             >
               {isProcessing ? <><div className="pa-spin" /> Running pipeline…</> : <><Play size={14} /> Run multi-agent pipeline</>}
             </button>
+            {denialText && !isProcessing && (
+              <button className="pa-btn-ghost" onClick={resetWorkspace} title="Start a fresh case">
+                <RotateCcw size={14} /> Reset case
+              </button>
+            )}
           </div>
 
           {runId && draftData && !approved && callState === 'idle' && (
@@ -717,13 +870,13 @@ function Home() {
                 Review the source-linked packet before any filing action. The voice executor is locked until you approve it.
               </p>
               <button onClick={approvePacket} className="pa-btn-accent" style={{ width: '100%', justifyContent: 'center' }}>
-                <CheckCircle size={14} /> Approve administrative packet
+                <LockKeyhole size={14} /> Approve & unlock filing
               </button>
             </div>
           )}
-          {voiceScriptData && approved && callState === 'idle' && (
+          {voiceScriptData && approved && (callState === 'idle' || callState === 'completed' || callState === 'failed') && (
             <button onClick={startCallSimulation} className="pa-btn" style={{ background: 'var(--pa-warn)', justifyContent: 'center' }}>
-              <PhoneCall size={14} /> {runMode === 'replay' ? 'Run recorded simulation' : 'Place live call'}
+              <PhoneCall size={14} /> {runMode === 'replay' ? (callState === 'completed' ? 'Replay filing again' : 'Run recorded simulation') : 'Place live call'}
             </button>
           )}
           {(callState === 'calling' || callState === 'connected') && (
@@ -775,7 +928,7 @@ function Home() {
         </section>
 
         {/* ─── RIGHT COLUMN: Appeal letter + Call + Tracking ─── */}
-        <section style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+        <section className="pa-output-column" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
 
           {/* Appeal letter */}
           {draftData && (
@@ -820,20 +973,22 @@ function Home() {
           {/* Voice call panel */}
           {(callState === 'calling' || callState === 'connected' || callState === 'completed' || callSegments.length > 0) && (
             <div>
-              <div className="pa-label" style={{ marginBottom: '0.5rem' }}>04 · Live conversation</div>
+              <div className="pa-label" style={{ marginBottom: '0.5rem' }}>04 · Filing executor</div>
               <div className="pa-card" style={{
                 background: callState === 'connected' || callState === 'calling' ? 'var(--pa-ink)' : 'var(--pa-paper)',
                 color: callState === 'connected' || callState === 'calling' ? '#F2EFE7' : 'var(--pa-ink)',
                 transition: 'background 0.3s, color 0.3s',
               }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.85rem' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.85rem', gap: '1rem' }}>
                   <div>
                     <div className="pa-serif" style={{ fontSize: '1.1rem' }}>Aetna Member Appeals</div>
-                    <div className="pa-label" style={{ color: callState === 'connected' ? 'rgba(255,255,255,0.5)' : 'var(--pa-ink-3)', marginTop: '0.2rem' }}>
-                      {callState === 'completed' ? `Filed · ${confirmationNumber || 'A4-7821'}` :
-                       callState === 'connected' ? 'In conversation' :
-                       callState === 'calling' ? 'Connecting…' : 'Ready to call'}
+                    <div className="pa-label" style={{ color: callState === 'connected' || callState === 'calling' ? 'rgba(255,255,255,0.5)' : 'var(--pa-ink-3)', marginTop: '0.2rem' }}>
+                      {runMode === 'replay' ? 'Owned fake insurer · replay executor' : 'ElevenLabs browser conversation'}
                     </div>
+                  </div>
+                  <div className="pa-call-state-chip">
+                    {callState === 'completed' ? <CheckCircle size={13} /> : callState === 'failed' ? <AlertTriangle size={13} /> : <Radio size={13} />}
+                    {callState === 'completed' ? 'FILED' : callState === 'failed' ? 'STOPPED' : simulationStage.toUpperCase()}
                   </div>
                   {(callState === 'connected' || callState === 'calling') && (
                     <div style={{ display: 'flex', gap: '2px', alignItems: 'center', height: '22px' }}>
@@ -842,16 +997,19 @@ function Home() {
                       ))}
                     </div>
                   )}
-                  {callState === 'completed' && (
-                    <CheckCircle size={20} style={{ color: 'var(--pa-accent)' }} />
-                  )}
                 </div>
 
+                <div className="pa-call-progress-copy">
+                  <span>{simulationCopy[simulationStage]}</span>
+                  {runMode === 'replay' && callSegments.length > 0 && <span className="pa-mono">segment {activeSegmentIndex}/{replayTotalSegments}</span>}
+                </div>
+                <div className="pa-call-progress-track"><div className={`pa-call-progress-fill ${simulationStage}`} style={{ width: `${simulationStage === 'complete' ? 100 : Math.max(8, Math.round((activeSegmentIndex / 15) * 100))}%` }} /></div>
+
                 {callSegments.length > 0 && (
-                  <div ref={transcriptEndRef} style={{ maxHeight: '24vh', overflow: 'auto', borderTop: '1px solid rgba(255,255,255,0.08)', paddingTop: '0.6rem' }}>
+                  <div ref={transcriptEndRef} aria-live="polite" style={{ maxHeight: '28vh', overflow: 'auto', borderTop: '1px solid rgba(255,255,255,0.08)', paddingTop: '0.6rem' }}>
                     {callSegments.filter(Boolean).map((seg, i) => (
                       <div key={i} className={`pa-transcript-line ${seg?.speaker === 'agent' ? 'is-agent' : seg?.speaker === 'rep' ? 'is-rep' : ''}`}
-                        style={{ borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
+                        style={{ borderBottom: callState === 'connected' || callState === 'calling' ? '1px solid rgba(255,255,255,0.06)' : '1px solid var(--pa-rule-soft)' }}>
                         <div className="ts">{seg?.t ?? 0}s</div>
                         <div className="who">{seg?.speaker || 'sys'}</div>
                         <div className="text" style={{ color: callState === 'connected' || callState === 'calling' ? '#F2EFE7' : 'var(--pa-ink)' }}>{seg?.text || ''}</div>
@@ -919,6 +1077,24 @@ function Home() {
                     <span style={{ fontSize: '0.7rem', padding: '0.25rem 0.55rem', background: 'var(--pa-accent-bg)', color: 'var(--pa-accent)', borderRadius: '2px', letterSpacing: '0.06em', textTransform: 'uppercase' }}>IRO packet ready</span>
                   )}
                 </div>
+              </div>
+            </div>
+          )}
+
+          {runEvents.length > 0 && (
+            <div className="pa-card-tight pa-event-feed">
+              <div className="pa-event-feed-header">
+                <div><div className="pa-label">Run event log</div><div className="pa-serif" style={{ fontSize: '1rem' }}>Observable case history</div></div>
+                <ScrollText size={16} style={{ color: 'var(--pa-accent)' }} />
+              </div>
+              <div className="pa-event-list">
+                {runEvents.slice(-6).map((event) => (
+                  <div className="pa-event-row" key={event.id}>
+                    <span className="pa-event-dot" />
+                    <div><div className="pa-event-label">{event.label}</div><div className="pa-event-detail">{event.detail}</div></div>
+                    <span className="pa-mono pa-event-time">{new Date(event.at_iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                  </div>
+                ))}
               </div>
             </div>
           )}
