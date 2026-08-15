@@ -1,0 +1,36 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --ink: #132238;
+  --paper: #f7f7f3;
+  --line: #dce2e8;
+  --blue: #2267f2;
+  --mint: #d8f3e7;
+  --coral: #f36f56;
+}
+
+* { box-sizing: border-box; }
+
+html { background: var(--paper); }
+
+body {
+  margin: 0;
+  color: var(--ink);
+  background:
+    linear-gradient(90deg, rgba(34, 103, 242, 0.045) 1px, transparent 1px) 0 0 / 42px 42px,
+    var(--paper);
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+button, input { font: inherit; }
+
+button:focus-visible, input:focus-visible { outline: 3px solid rgba(34, 103, 242, 0.35); outline-offset: 2px; }
+
+@keyframes pulseLane {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(34, 103, 242, 0); }
+  50% { box-shadow: 0 0 0 5px rgba(34, 103, 242, 0.12); }
+}
+
+.lane-running { animation: pulseLane 1.6s ease-in-out infinite; }
