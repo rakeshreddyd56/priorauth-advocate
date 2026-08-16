@@ -8,6 +8,15 @@ export type CaseRecord = {
   raw_text: string;
   created_at_iso: string;
   document_id: string;
+  documents: CaseDocument[];
+};
+
+export type CaseDocument = {
+  document_id: string;
+  filename: string;
+  mime_type: string;
+  size_bytes: number;
+  created_at_iso: string;
 };
 
 declare global {
@@ -22,12 +31,20 @@ const runs = globalThis.__priorAuthRuns ?? (globalThis.__priorAuthRuns = new Map
 
 export function createCase(rawText: string, filename = 'denial-notice.txt') {
   const now = new Date().toISOString();
+  const documentId = `doc-${randomUUID().slice(0, 8)}`;
   const record: CaseRecord = {
     case_id: `case-${randomUUID().slice(0, 8)}`,
     filename,
     raw_text: rawText,
     created_at_iso: now,
-    document_id: `doc-${randomUUID().slice(0, 8)}`,
+    document_id: documentId,
+    documents: [{
+      document_id: documentId,
+      filename,
+      mime_type: 'text/plain',
+      size_bytes: Buffer.byteLength(rawText, 'utf8'),
+      created_at_iso: now,
+    }],
   };
   cases.set(record.case_id, record);
   void persistDocument(record);
@@ -36,6 +53,39 @@ export function createCase(rawText: string, filename = 'denial-notice.txt') {
 
 export function getCase(caseId: string) {
   return cases.get(caseId);
+}
+
+export async function getCaseDurable(caseId: string) {
+  const cached = getCase(caseId);
+  if (cached) return cached;
+  if (process.env.FIRESTORE_ENABLED !== '1' || !process.env.GOOGLE_PROJECT_ID) return undefined;
+  try {
+    const { Firestore } = await import('@google-cloud/firestore');
+    const firestore = new Firestore({ projectId: process.env.GOOGLE_PROJECT_ID, ignoreUndefinedProperties: true });
+    const snapshot = await firestore.collection(process.env.FIRESTORE_CASE_COLLECTION ?? 'priorauth-cases').doc(caseId).get();
+    if (!snapshot.exists) return undefined;
+    const data = snapshot.data() as CaseRecord;
+    const record = { ...data, documents: data.documents ?? [] };
+    cases.set(record.case_id, record);
+    return record;
+  } catch (error) {
+    console.error('Durable case lookup unavailable:', error instanceof Error ? error.message : error);
+    return undefined;
+  }
+}
+
+export function addCaseDocument(caseId: string, document: Omit<CaseDocument, 'document_id' | 'created_at_iso'>) {
+  const record = getCase(caseId);
+  if (!record) return null;
+  const nextDocument: CaseDocument = {
+    ...document,
+    document_id: `doc-${randomUUID().slice(0, 8)}`,
+    created_at_iso: new Date().toISOString(),
+  };
+  const updated = { ...record, documents: [...record.documents, nextDocument] };
+  cases.set(caseId, updated);
+  void persistDocument(updated);
+  return nextDocument;
 }
 
 export function createRun(input: {
@@ -143,6 +193,9 @@ export async function approveRunDurable(runId: string, approvedBy = 'demo-review
 export function attachCall(runId: string, callResult: CallResult, trackingPlan: TrackingPlan | null) {
   const run = getRun(runId);
   if (!run) return null;
+  if (run.call_result && run.call_result.call_sid === callResult.call_sid && run.call_result.conversation_id === callResult.conversation_id) {
+    return trackingPlan && !run.tracking_plan ? attachTrackingPlan(runId, trackingPlan) : run;
+  }
   return saveRun({
     ...run,
     status: callResult.status === 'filed' ? 'filed' : 'failed',
@@ -160,6 +213,23 @@ export async function attachCallDurable(runId: string, callResult: CallResult, t
   const run = await getRunDurable(runId);
   if (!run) return null;
   return attachCall(run.run_id, callResult, trackingPlan);
+}
+
+export function attachTrackingPlan(runId: string, trackingPlan: TrackingPlan) {
+  const run = getRun(runId);
+  if (!run) return null;
+  if (run.tracking_plan) return run;
+  return saveRun({
+    ...run,
+    tracking_plan: trackingPlan,
+    events: [...run.events, createEvent('tracking_armed', 'Follow-up timeline armed', 'The administrative follow-up schedule is ready.')],
+  });
+}
+
+export async function attachTrackingPlanDurable(runId: string, trackingPlan: TrackingPlan) {
+  const run = await getRunDurable(runId);
+  if (!run) return null;
+  return attachTrackingPlan(run.run_id, trackingPlan);
 }
 
 export function runStoreSize() {

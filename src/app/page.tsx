@@ -392,6 +392,7 @@ function Home() {
           service_or_drug: intakeData?.data?.service_or_drug || 'Humira',
           patient_name: intakeData?.data?.patient_name_redacted || 'R. R.',
           insurer: intakeData?.data?.insurer || 'Aetna',
+          run_id: runId,
         },
       } as any);
     } catch (err: any) {

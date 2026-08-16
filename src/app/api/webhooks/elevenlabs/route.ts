@@ -4,40 +4,11 @@ import { MOCK_CALL_RESULT } from '@/lib/fallback-data';
 import { getGeminiClient, GEMINI_MODEL } from '@/lib/gemini';
 import { rememberCallResult, recallCallContext } from '@/lib/call-store';
 import { attachCallDurable } from '@/lib/run-store';
-import crypto from 'crypto';
+import { requiresWebhookSignature, signWebhookPayload, verifyWebhookSignature } from '@/lib/webhook-security';
 
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
-
-/**
- * Verify the webhook signature using HMAC SHA-256.
- * Returns true when verification passes OR when no secret is configured
- * (so development environments without a secret still work).
- */
-function verifySignature(
-  rawBody: string,
-  signatureHeader: string | null,
-  secret: string | undefined
-): boolean {
-  if (!secret) return true; // no secret configured → skip verification
-  if (!signatureHeader) return false; // secret is set but no header → reject
-
-  const expected = crypto
-    .createHmac('sha256', secret)
-    .update(rawBody)
-    .digest('hex');
-
-  // Support both raw hex and "sha256=<hex>" formats
-  const provided = signatureHeader.startsWith('sha256=')
-    ? signatureHeader.slice(7)
-    : signatureHeader;
-
-  return crypto.timingSafeEqual(
-    Buffer.from(expected, 'hex'),
-    Buffer.from(provided, 'hex')
-  );
-}
 
 /**
  * Map an ElevenLabs status string to the CallResult status enum.
@@ -142,19 +113,10 @@ export async function POST(request: NextRequest) {
     const signatureHeader = request.headers.get('X-ElevenLabs-Signature');
     const webhookSecret = process.env.ELEVENLABS_WEBHOOK_SECRET;
 
-    // Signature verification — strict when a signature header IS present.
-    // If no header is present, the request is either a same-origin frontend
-    // poll/demo trigger or pre-signing-rollout testing. In that case we accept
-    // it but mark the response so the UI/log can tell.
-    let signatureMode: 'verified' | 'unsigned-permitted' = 'unsigned-permitted';
-    if (signatureHeader) {
-      if (!verifySignature(rawBody, signatureHeader, webhookSecret)) {
-        return NextResponse.json(
-          { error: 'Invalid webhook signature' },
-          { status: 401 }
-        );
-      }
-      signatureMode = 'verified';
+    // Replay/dev can accept unsigned callbacks; live production callbacks
+    // require a configured secret and a valid HMAC signature.
+    if ((webhookSecret && !verifyWebhookSignature(rawBody, signatureHeader, webhookSecret)) || (requiresWebhookSignature() && !webhookSecret)) {
+      return NextResponse.json({ error: 'Invalid webhook signature' }, { status: 401 });
     }
 
     // Parse the JSON payload
@@ -232,18 +194,23 @@ export async function POST(request: NextRequest) {
         const denial = ctx?.denialLetter || {};
         const enriched = {
           ...validatedCallResult,
+          run_id: ctx?.run_id ?? payload.run_id ?? payload.metadata?.run_id ?? payload.dynamic_variables?.run_id ?? null,
           patient_initials: denial.patient_name_redacted ?? null,
           member_id_last4: (denial.member_id ?? '').slice(-4) || null,
           service_or_drug: denial.service_or_drug ?? null,
           insurer: denial.insurer ?? null,
           policy_id: denial.cited_policy_section ?? null,
           appeal_deadline_iso: denial.appeal_deadline_iso ?? null,
-          patient_email: 'rakeshreddyd56@gmail.com', // demo recipient
         };
+        const enrichedBody = JSON.stringify(enriched);
+        const n8nHeaders: Record<string, string> = { 'Content-Type': 'application/json' };
+        if (process.env.N8N_WEBHOOK_SECRET) {
+          n8nHeaders['X-PriorAuth-Signature'] = signWebhookPayload(enrichedBody, process.env.N8N_WEBHOOK_SECRET);
+        }
         const res = await fetch(n8nUrl, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(enriched),
+          headers: n8nHeaders,
+          body: enrichedBody,
         });
         n8nSuccess = res.ok;
         n8nResponse = await res.json().catch(() => null);
@@ -253,8 +220,9 @@ export async function POST(request: NextRequest) {
     }
 
     const context = recallCallContext(conversationId || callSid);
-    if (context?.run_id) {
-      await attachCallDurable(context.run_id, validatedCallResult, n8nResponse && typeof n8nResponse === 'object' && Array.isArray(n8nResponse.followups) ? n8nResponse : null);
+    const runId = context?.run_id ?? payload.run_id ?? payload.metadata?.run_id ?? payload.dynamic_variables?.run_id;
+    if (runId) {
+      await attachCallDurable(runId, validatedCallResult, n8nResponse && typeof n8nResponse === 'object' && Array.isArray(n8nResponse.followups) ? n8nResponse : null);
     }
 
     return NextResponse.json({
@@ -268,18 +236,22 @@ export async function POST(request: NextRequest) {
     });
   } catch (error: any) {
     console.error('Error in ElevenLabs webhook:', error);
-    // Graceful fallback: return mock data on unexpected errors
-    try {
-      const fallback = CallResultSchema.parse(MOCK_CALL_RESULT);
-      return NextResponse.json({
-        success: true,
-        callResult: fallback,
-        n8n: { called: false, success: false, response: null },
-        _fallback: true,
-        _error: error.message,
-      });
-    } catch {
-      return NextResponse.json({ error: error.message }, { status: 500 });
+    // Replay/dev can retain a usable demo response; live production must expose
+    // the integration failure instead of masking it as a successful call.
+    if (process.env.DEMO_MODE === 'replay' || process.env.DEMO === '1' || process.env.NODE_ENV !== 'production') {
+      try {
+        const fallback = CallResultSchema.parse(MOCK_CALL_RESULT);
+        return NextResponse.json({
+          success: true,
+          callResult: fallback,
+          n8n: { called: false, success: false, response: null },
+          _fallback: true,
+          _error: error.message,
+        });
+      } catch {
+        return NextResponse.json({ error: error.message }, { status: 500 });
+      }
     }
+    return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }

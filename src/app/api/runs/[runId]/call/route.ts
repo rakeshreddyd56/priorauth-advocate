@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getRun } from '@/lib/run-store';
+import { getRunDurable } from '@/lib/run-store';
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ runId: string }> }) {
   const { runId } = await params;
-  const run = getRun(runId);
+  const run = await getRunDurable(runId);
   if (!run) return NextResponse.json({ error: 'Run not found' }, { status: 404 });
   if (run.status !== 'approved') return NextResponse.json({ error: 'Human approval is required before filing' }, { status: 409 });
   const body = await request.json().catch(() => ({}));

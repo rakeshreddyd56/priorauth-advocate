@@ -11,6 +11,7 @@
     "test": "tsx --test src/lib/*.test.ts",
     "check-env": "tsx scripts/check-env.ts",
     "test-pipeline": "tsx scripts/test-pipeline.ts",
+    "integration:smoke": "tsx scripts/integration-smoke.ts",
     "demo:replay": "tsx scripts/run-replay.ts",
     "demo:record": "tsx scripts/record-demo.ts"
   },
