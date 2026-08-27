@@ -38,3 +38,27 @@ export function getGeminiClient(): GoogleGenAI {
 }
 
 export const GEMINI_MODEL = 'gemini-3.5-flash';
+
+// AI Studio's shared pool returns transient 503 UNAVAILABLE / 429 spikes.
+// Retry those a couple of times before surfacing the failure to the lane.
+const RETRYABLE_STATUS = new Set([429, 500, 503]);
+const RETRY_DELAYS_MS = [1500, 4000];
+
+export async function generateContentWithRetry(
+  ai: GoogleGenAI,
+  request: Parameters<GoogleGenAI['models']['generateContent']>[0],
+) {
+  let lastError: unknown;
+  for (let attempt = 0; attempt <= RETRY_DELAYS_MS.length; attempt += 1) {
+    try {
+      return await ai.models.generateContent(request);
+    } catch (error) {
+      lastError = error;
+      const status = (error as { status?: number })?.status;
+      if (!status || !RETRYABLE_STATUS.has(status) || attempt === RETRY_DELAYS_MS.length) throw error;
+      console.warn(`Gemini transient ${status}; retrying in ${RETRY_DELAYS_MS[attempt]}ms (attempt ${attempt + 1})`);
+      await new Promise((resolve) => setTimeout(resolve, RETRY_DELAYS_MS[attempt]));
+    }
+  }
+  throw lastError;
+}

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { PolicyMatchSchema } from '@/lib/schemas';
 import { MOCK_POLICY_MATCH } from '@/lib/fallback-data';
-import { getGeminiClient, GEMINI_MODEL } from '@/lib/gemini';
+import { getGeminiClient, generateContentWithRetry, GEMINI_MODEL } from '@/lib/gemini';
 import { rankPoliciesAgainst } from '@/lib/policy-corpus';
 import { POLICY_SYSTEM_INSTRUCTION } from '@/lib/prompts/policy';
 
@@ -35,16 +35,36 @@ export async function POST(request: NextRequest) {
     const rankings = await rankPoliciesAgainst(query);
     const top = rankings[0];
 
-    if (!top || top.score === 0) {
-      // No corpus hit — return UNKNOWN policy with the insurer's general appeals process.
+    // A corpus doc from a different insurer must never be cited: quoting an
+    // Aetna bulletin in a Cigna appeal is worse than quoting no policy at all.
+    const denialInsurer = String(denialLetter.insurer || '').toLowerCase();
+    const insurerMismatch = Boolean(
+      top && top.doc.insurer && denialInsurer && !denialInsurer.includes(top.doc.insurer.toLowerCase()),
+    );
+
+    if (!top || top.score === 0 || insurerMismatch) {
+      // No usable corpus hit — fall back to the policy the denial itself cites,
+      // under the insurer's general appeals procedure.
+      const citedSection = denialLetter.cited_policy_section || null;
       return NextResponse.json({
-        policy_id: 'UNKNOWN',
-        policy_title: `${denialLetter.insurer || 'Insurer'} appeals process (no policy match)`,
+        policy_id: citedSection ? 'INSURER-CITED' : 'UNKNOWN',
+        policy_title: citedSection
+          ? `${denialLetter.insurer || 'Insurer'} — ${citedSection} (as cited in the denial notice)`
+          : `${denialLetter.insurer || 'Insurer'} appeals process (no policy match)`,
         source_url: '',
-        clinical_criteria: ['Appeal submitted under the plan\'s general appeals procedure; specific policy bulletin could not be identified in the available corpus.'],
+        clinical_criteria: [
+          citedSection
+            ? `The denial notice cites ${citedSection}. That document is not in the reviewed corpus, so no third-party policy text is quoted; the appeal relies on the denial notice's own language.`
+            : 'Appeal submitted under the plan\'s general appeals procedure; specific policy bulletin could not be identified in the available corpus.',
+        ],
         pulled_clauses: [],
         guideline_refs: [],
-      }, { headers: { 'X-Lane-Source': 'corpus-miss' } });
+      }, {
+        headers: {
+          'X-Lane-Source': insurerMismatch ? 'corpus-insurer-mismatch' : 'corpus-miss',
+          ...(insurerMismatch ? { 'X-Corpus-Skipped': top.doc.policy_id } : {}),
+        },
+      });
     }
 
     const candidate = {
@@ -72,7 +92,7 @@ Use the candidate's policy_id, policy_title, and source_url as-is.
 Quote clinical_criteria verbatim from the excerpts above.
 For each pulled_clause, set page=1 (these come from web-scraped HTML, not paged PDFs).`;
 
-    const response = await ai.models.generateContent({
+    const response = await generateContentWithRetry(ai, {
       model: GEMINI_MODEL,
       contents: [
         { role: 'user', parts: [{ text: userPrompt }] },

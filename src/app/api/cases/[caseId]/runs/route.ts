@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createRun, getCaseDurable } from '@/lib/run-store';
+import { createRunDurable, getCaseDurable } from '@/lib/run-store';
 import { AppealLetterSchema, DocumentQualitySchema, EvidenceItemSchema } from '@/lib/schemas';
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ caseId: string }> }) {
@@ -7,7 +7,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (!await getCaseDurable(caseId)) return NextResponse.json({ error: 'Case not found' }, { status: 404 });
   try {
     const body = await request.json();
-    const run = createRun({
+    const run = await createRunDurable({
       case_id: caseId,
       mode: body.mode === 'live' ? 'live' : 'replay',
       evidence: body.evidence.map((item: unknown) => EvidenceItemSchema.parse(item)),

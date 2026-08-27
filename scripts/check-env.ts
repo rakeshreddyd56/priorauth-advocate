@@ -20,7 +20,12 @@ const ENV_VARS: EnvVar[] = [
   { name: 'GOOGLE_APPLICATION_CREDENTIALS', required: false, used_by: 'Local ADC override',
     setup_hint: 'Prefer gcloud auth application-default login' },
   { name: 'VERTEX_LOCATION', required: false, used_by: 'Vertex runtime' },
+  { name: 'MANAGED_AGENTS_ENABLED', required: false, used_by: 'Antigravity managed planner' },
+  { name: 'ANTIGRAVITY_AGENT_ID', required: false, used_by: 'Gemini Interactions API agent id' },
+  { name: 'MANAGED_AGENT_MODEL', required: false, used_by: 'Antigravity model override' },
   { name: 'FIRESTORE_ENABLED', required: false, used_by: 'Durable CaseRun persistence' },
+  { name: 'FIRESTORE_CALL_COLLECTION', required: false, used_by: 'Durable call results' },
+  { name: 'FIRESTORE_CONTEXT_COLLECTION', required: false, used_by: 'Durable call context' },
 
   // Voice
   { name: 'ELEVENLABS_API_KEY', required: false, used_by: 'Live Voice Execution',

@@ -39,7 +39,7 @@ The core artifact is a `CaseRun`: the source document, extracted facts, policy c
 |---|---|---|
 | Reasoning | Gemini 3.5 Flash | Structured intake, policy extraction, drafting, voice preparation |
 | Prompt lab | Google AI Studio | Prompt iteration and fixture evaluation |
-| Managed-agent path | Antigravity / Vertex-compatible adapter | Orchestration contract and typed lane boundaries |
+| Managed-agent path | Gemini Interactions API + Antigravity planner | Opt-in managed planning with typed lane boundaries and raw Gemini fallback |
 | Frontend/backend | Next.js | Case workspace and API routes |
 | Policy grounding | Reviewed local Aetna corpus | Deterministic retrieval before Gemini drafting |
 | Durable state | Firestore | Cases, runs, events, approvals, and artifacts |
@@ -80,6 +80,8 @@ npm run build
 POST /api/cases
 POST /api/cases/:caseId/documents
 POST /api/cases/:caseId/runs
+POST /api/agents/plan
+GET  /api/agents/status
 GET  /api/runs/:runId
 POST /api/runs/:runId/approve
 POST /api/runs/:runId/call
@@ -98,9 +100,9 @@ Every run uses the same typed contracts in `src/lib/schemas.ts`. The important b
 | Mode | External APIs | Purpose |
 |---|---|---|
 | `replay` | None | Stable recording and stage backup |
-| `live` | Gemini/Vertex, ElevenLabs, Twilio, optional n8n and Firestore | Integration smoke test |
+| `live` | Gemini/Vertex, optional Antigravity planner, ElevenLabs, Twilio, n8n and Firestore | Integration smoke test |
 
-Set `FIRESTORE_ENABLED=1` only after configuring Application Default Credentials and a Google Cloud project. Set the ElevenLabs and n8n variables for the live path. Live webhooks require HMAC secrets; replay/dev accepts unsigned local callbacks. Never commit `.env` or real patient documents.
+Set `FIRESTORE_ENABLED=1` only after configuring Application Default Credentials and a Google Cloud project. Set `MANAGED_AGENTS_ENABLED=1` with `GEMINI_API_KEY` to activate the Antigravity planner through the Gemini Interactions API; the typed lane routes remain the explicit fallback if that preview API is unavailable. Set the ElevenLabs and n8n variables for the live path. Live webhooks require HMAC secrets; replay/dev accepts unsigned local callbacks. Never commit `.env` or real patient documents.
 
 ## Safety boundary
 
@@ -115,6 +117,8 @@ src/app/page.tsx                 Case workspace and replay/live controls
 src/lib/schemas.ts               Typed contracts and CaseRun state
 src/lib/evidence.ts              Evidence ledger and deterministic verifier
 src/lib/run-store.ts             Case/run state with Firestore adapter
+src/lib/call-store.ts            Durable call results/context with replay memory fallback
+src/lib/managed-agent.ts         Antigravity planner adapter and runtime status
 src/lib/policy-corpus.ts         Reviewed policy retrieval
 src/app/api/run/*                Agent lane endpoints
 src/app/api/runs/*               Approval, call, and timeline endpoints

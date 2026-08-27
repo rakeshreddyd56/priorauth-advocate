@@ -51,6 +51,12 @@ export function createCase(rawText: string, filename = 'denial-notice.txt') {
   return record;
 }
 
+export async function createCaseDurable(rawText: string, filename = 'denial-notice.txt') {
+  const record = createCase(rawText, filename);
+  await persistDocument(record);
+  return record;
+}
+
 export function getCase(caseId: string) {
   return cases.get(caseId);
 }
@@ -88,6 +94,15 @@ export function addCaseDocument(caseId: string, document: Omit<CaseDocument, 'do
   return nextDocument;
 }
 
+export async function addCaseDocumentDurable(caseId: string, document: Omit<CaseDocument, 'document_id' | 'created_at_iso'>) {
+  const nextDocument = addCaseDocument(caseId, document);
+  if (nextDocument) {
+    const updated = getCase(caseId);
+    if (updated) await persistDocument(updated);
+  }
+  return nextDocument;
+}
+
 export function createRun(input: {
   case_id: string;
   mode: 'replay' | 'live';
@@ -121,6 +136,12 @@ export function createRun(input: {
   return run;
 }
 
+export async function createRunDurable(input: Parameters<typeof createRun>[0]) {
+  const run = createRun(input);
+  await persistRun(run);
+  return run;
+}
+
 export function getRun(runId: string) {
   return runs.get(runId);
 }
@@ -129,6 +150,12 @@ export function saveRun(input: CaseRun) {
   const run = CaseRunSchema.parse({ ...input, updated_at_iso: new Date().toISOString() });
   runs.set(run.run_id, run);
   void persistRun(run);
+  return run;
+}
+
+async function saveRunDurable(input: CaseRun) {
+  const run = saveRun(input);
+  await persistRun(run);
   return run;
 }
 
@@ -187,7 +214,13 @@ export function approveRun(runId: string, approvedBy = 'demo-reviewer') {
 export async function approveRunDurable(runId: string, approvedBy = 'demo-reviewer') {
   const run = await getRunDurable(runId);
   if (!run) return null;
-  return approveRun(run.run_id, approvedBy);
+  if (run.status !== 'review') return run;
+  return saveRunDurable({
+    ...run,
+    status: 'approved',
+    approval: { approved_at: new Date().toISOString(), approved_by: approvedBy },
+    events: [...run.events, createEvent('approved', 'Packet approved', 'Human review unlocked the filing action.')],
+  });
 }
 
 export function attachCall(runId: string, callResult: CallResult, trackingPlan: TrackingPlan | null) {
@@ -212,7 +245,9 @@ export function attachCall(runId: string, callResult: CallResult, trackingPlan: 
 export async function attachCallDurable(runId: string, callResult: CallResult, trackingPlan: TrackingPlan | null) {
   const run = await getRunDurable(runId);
   if (!run) return null;
-  return attachCall(run.run_id, callResult, trackingPlan);
+  const updated = attachCall(run.run_id, callResult, trackingPlan);
+  if (updated) await persistRun(updated);
+  return updated;
 }
 
 export function attachTrackingPlan(runId: string, trackingPlan: TrackingPlan) {
@@ -229,7 +264,9 @@ export function attachTrackingPlan(runId: string, trackingPlan: TrackingPlan) {
 export async function attachTrackingPlanDurable(runId: string, trackingPlan: TrackingPlan) {
   const run = await getRunDurable(runId);
   if (!run) return null;
-  return attachTrackingPlan(run.run_id, trackingPlan);
+  const updated = attachTrackingPlan(run.run_id, trackingPlan);
+  if (updated) await persistRun(updated);
+  return updated;
 }
 
 export function runStoreSize() {

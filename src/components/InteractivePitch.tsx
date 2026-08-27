@@ -116,7 +116,7 @@ function useCountUp(target: number, durationMs: number = 1200) {
 // ──────────────────────────────────────────────────────────────────
 function HookSlide({ step }: { step: PitchStep }) {
   return (
-    <div style={{ textAlign: 'center', padding: '5rem 2rem' }}>
+    <div className="pa-pitch-slide pa-pitch-hook" style={{ textAlign: 'center', padding: '5rem 2rem' }}>
       <div style={{
         width: '4rem', height: '4rem', borderRadius: '50%',
         border: '2px solid var(--pa-accent)', margin: '0 auto 1.5rem',
@@ -132,7 +132,7 @@ function HookSlide({ step }: { step: PitchStep }) {
 
 function StatSlide({ step }: { step: PitchStep }) {
   return (
-    <div style={{ padding: '4rem 3rem', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4rem', alignItems: 'center', minHeight: '60vh' }}>
+    <div className="pa-pitch-slide pa-pitch-stat" style={{ padding: '4rem 3rem', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4rem', alignItems: 'center', minHeight: '60vh' }}>
       <div style={{ textAlign: 'right' }}>
         <div className="pa-serif" style={{ fontSize: '11rem', lineHeight: 0.9, color: 'var(--pa-accent)', letterSpacing: '-0.03em' }}>{step.title}</div>
       </div>
@@ -147,7 +147,7 @@ function StatSlide({ step }: { step: PitchStep }) {
 
 function StorySlide({ step }: { step: PitchStep }) {
   return (
-    <div style={{ padding: '4rem 3rem', display: 'grid', gridTemplateColumns: '1fr 1.4fr', gap: '3rem', alignItems: 'center' }}>
+    <div className="pa-pitch-slide pa-pitch-story" style={{ padding: '4rem 3rem', display: 'grid', gridTemplateColumns: '1fr 1.4fr', gap: '3rem', alignItems: 'center' }}>
       {/* Synthetic letter visual */}
       <div className="pa-doc" style={{ transform: 'rotate(-2deg)', position: 'relative', maxWidth: '380px' }}>
         <div style={{ position: 'absolute', top: '1rem', right: '1rem' }}>
@@ -181,7 +181,7 @@ function StorySlide({ step }: { step: PitchStep }) {
 
 function AsymmetrySlide({ step }: { step: PitchStep }) {
   return (
-    <div style={{ padding: '3.5rem 3rem' }}>
+    <div className="pa-pitch-slide pa-pitch-asymmetry" style={{ padding: '3.5rem 3rem' }}>
       <div className="pa-label" style={{ marginBottom: '0.8rem' }}>The opportunity</div>
       <h1 className="pa-serif" style={{ fontSize: '3rem', marginBottom: '0.6rem', lineHeight: 1.1 }}>{step.title}</h1>
       <p className="pa-serif" style={{ fontSize: '1.4rem', color: 'var(--pa-ink-2)', marginBottom: '3rem', lineHeight: 1.35 }}>{step.subtitle}</p>
@@ -227,7 +227,7 @@ function AsymmetrySlide({ step }: { step: PitchStep }) {
 
 function CompetitiveSlide({ step }: { step: PitchStep }) {
   return (
-    <div style={{ padding: '3.5rem 3rem' }}>
+    <div className="pa-pitch-slide pa-pitch-competitive" style={{ padding: '3.5rem 3rem' }}>
       <div className="pa-label" style={{ marginBottom: '0.8rem' }}>Why no one has shipped this</div>
       <h1 className="pa-serif" style={{ fontSize: '2.6rem', marginBottom: '0.6rem', lineHeight: 1.15 }}>{step.title}</h1>
       <p className="pa-serif" style={{ fontSize: '1.3rem', color: 'var(--pa-ink-2)', marginBottom: '2.5rem', lineHeight: 1.4 }}>{step.subtitle}</p>
@@ -263,7 +263,7 @@ function WedgeSlide({ step }: { step: PitchStep }) {
     { num: '6', label: 'Track the case', detail: 'Firestore + n8n timeline' },
   ];
   return (
-    <div style={{ padding: '3.5rem 3rem' }}>
+    <div className="pa-pitch-slide pa-pitch-wedge" style={{ padding: '3.5rem 3rem' }}>
       <div className="pa-label" style={{ marginBottom: '0.8rem' }}>Six beats · 90 seconds end-to-end</div>
       <h1 className="pa-serif" style={{ fontSize: '2.8rem', marginBottom: '0.6rem', lineHeight: 1.15 }}>{step.title}</h1>
       <p className="pa-serif" style={{ fontSize: '1.3rem', color: 'var(--pa-ink-2)', marginBottom: '2.5rem', lineHeight: 1.4 }}>{step.subtitle}</p>
@@ -291,7 +291,7 @@ function WedgeSlide({ step }: { step: PitchStep }) {
 function StackSlide({ step }: { step: PitchStep }) {
   const products = [
     { color: '#1F4D2E', name: 'Gemini 3.5 Flash', detail: 'Reasoning core · all 5 sub-agents · structured JSON', google: true },
-    { color: '#1F4D2E', name: 'Managed Agents (Antigravity / Vertex pattern)', detail: 'Parallel fan-out · strict Zod contracts · run-state persistence', google: true },
+    { color: '#1F4D2E', name: 'Antigravity managed planner', detail: 'Gemini Interactions API · typed lane contracts · raw fallback', google: true },
     { color: '#4285F4', name: 'Evidence Verifier', detail: 'Page citations · claim linking · safety gate', google: true },
     { color: '#1F4D2E', name: 'Cloud Run', detail: 'Backend planner · stateless · Application Default Credentials auth', google: true },
     { color: '#4285F4', name: 'AI Studio + Firestore', detail: 'Prompt sandbox · durable CaseRun state', google: true },
@@ -299,7 +299,7 @@ function StackSlide({ step }: { step: PitchStep }) {
     { color: '#EA4B71', name: 'n8n', detail: 'Day 5 / Day 14 / deadline follow-ups', google: false },
   ];
   return (
-    <div style={{ padding: '3.5rem 3rem' }}>
+    <div className="pa-pitch-slide pa-pitch-stack" style={{ padding: '3.5rem 3rem' }}>
       <div className="pa-label" style={{ marginBottom: '0.8rem' }}>The first stack where this is a product</div>
       <h1 className="pa-serif" style={{ fontSize: '2.8rem', marginBottom: '0.6rem', lineHeight: 1.15 }}>{step.title}</h1>
       <p className="pa-serif" style={{ fontSize: '1.25rem', color: 'var(--pa-ink-2)', marginBottom: '2rem', lineHeight: 1.4 }}>{step.subtitle}</p>
@@ -329,7 +329,7 @@ function StackSlide({ step }: { step: PitchStep }) {
 
 function DemoCueSlide({ step }: { step: PitchStep }) {
   return (
-    <div style={{ padding: '5rem 3rem', textAlign: 'center' }}>
+    <div className="pa-pitch-slide pa-pitch-demo-cue" style={{ padding: '5rem 3rem', textAlign: 'center' }}>
       <div className="pa-label" style={{ marginBottom: '1rem' }}>Time to see it for real</div>
       <h1 className="pa-serif" style={{ fontSize: '4rem', lineHeight: 1.1, marginBottom: '1.5rem' }}>{step.title}</h1>
       <p className="pa-serif" style={{ fontSize: '1.5rem', color: 'var(--pa-ink-2)', maxWidth: '46ch', margin: '0 auto 2.5rem', lineHeight: 1.4 }}>{step.subtitle}</p>
@@ -348,7 +348,7 @@ function ImpactSlide({ step }: { step: PitchStep }) {
   const count = useCountUp(320000);
   const fmt = count.toLocaleString();
   return (
-    <div style={{ padding: '3.5rem 3rem' }}>
+    <div className="pa-pitch-slide pa-pitch-impact" style={{ padding: '3.5rem 3rem' }}>
       <div className="pa-label" style={{ marginBottom: '0.8rem' }}>Impact math · if we close even a fraction of the gap</div>
       <div style={{ display: 'grid', gridTemplateColumns: '1.3fr 1fr', gap: '3rem', alignItems: 'center' }}>
         <div>
@@ -367,7 +367,7 @@ function ImpactSlide({ step }: { step: PitchStep }) {
 
 function CloseSlide({ step }: { step: PitchStep }) {
   return (
-    <div style={{ padding: '6rem 3rem', textAlign: 'center' }}>
+    <div className="pa-pitch-slide pa-pitch-close" style={{ padding: '6rem 3rem', textAlign: 'center' }}>
       <h1 className="pa-serif" style={{ fontSize: '5rem', lineHeight: 1.05, marginBottom: '1rem', fontStyle: 'italic' }}>{step.title}</h1>
       <p className="pa-serif" style={{ fontSize: '3rem', color: 'var(--pa-accent)', marginBottom: '2rem', lineHeight: 1.2 }}>{step.subtitle}</p>
       <p style={{ fontSize: '1.1rem', color: 'var(--pa-ink-2)' }}>{step.body}</p>
@@ -385,6 +385,10 @@ export default function InteractivePitch() {
   const [step, setStep] = useState(0);
   const [playing, setPlaying] = useState(false);
   const tRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }, []);
 
   useEffect(() => {
     if (!playing) return;
@@ -422,27 +426,21 @@ export default function InteractivePitch() {
   };
 
   return (
-    <div style={{ background: 'var(--pa-bg)', minHeight: 'calc(100vh - 64px)' }}>
+    <div className="pa-pitch-shell">
       {/* Slide content area */}
-      <div key={step} style={{ maxWidth: '1280px', margin: '0 auto', animation: 'pa-fade-in 0.5s ease' }}>
+      <div key={step} className="pa-pitch-canvas" style={{ animation: 'pa-fade-in 0.5s ease' }} aria-live="polite">
         {renderStep()}
       </div>
 
       {/* Bottom control bar */}
-      <div style={{
-        position: 'sticky', bottom: 0, left: 0, right: 0,
-        background: 'rgba(250,248,243,0.95)', backdropFilter: 'blur(8px)',
-        borderTop: '1px solid var(--pa-rule-soft)',
-        padding: '0.7rem 1.5rem',
-        display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem',
-      }}>
+      <div className="pa-pitch-controls" aria-label="Pitch controls">
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-          <button onClick={() => { setStep(Math.max(0, step - 1)); setPlaying(false); }} className="pa-btn-ghost" style={{ padding: '0.4rem 0.65rem' }}><SkipBack size={14} /></button>
-          <button onClick={() => setPlaying(p => !p)} className="pa-btn-accent" style={{ padding: '0.45rem 1rem', fontSize: '0.82rem' }}>
+          <button aria-label="Previous pitch slide" onClick={() => { setStep(Math.max(0, step - 1)); setPlaying(false); }} className="pa-btn-ghost" style={{ padding: '0.4rem 0.65rem' }}><SkipBack size={14} /></button>
+          <button aria-label={playing ? 'Pause pitch autoplay' : 'Start pitch autoplay'} onClick={() => setPlaying(p => !p)} className="pa-btn-accent" style={{ padding: '0.45rem 1rem', fontSize: '0.82rem' }}>
             {playing ? <><Pause size={13} /> Pause</> : <><Play size={13} /> Auto-play pitch</>}
           </button>
-          <button onClick={() => { setStep(Math.min(STEPS.length - 1, step + 1)); setPlaying(false); }} className="pa-btn-ghost" style={{ padding: '0.4rem 0.65rem' }}><SkipForward size={14} /></button>
-          <button onClick={() => { setStep(0); setPlaying(false); }} className="pa-btn-ghost" style={{ padding: '0.4rem 0.65rem' }}><RotateCcw size={12} /></button>
+          <button aria-label="Next pitch slide" onClick={() => { setStep(Math.min(STEPS.length - 1, step + 1)); setPlaying(false); }} className="pa-btn-ghost" style={{ padding: '0.4rem 0.65rem' }}><SkipForward size={14} /></button>
+          <button aria-label="Restart pitch" onClick={() => { setStep(0); setPlaying(false); }} className="pa-btn-ghost" style={{ padding: '0.4rem 0.65rem' }}><RotateCcw size={12} /></button>
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', flexWrap: 'wrap' }}>
@@ -451,6 +449,8 @@ export default function InteractivePitch() {
               key={i}
               onClick={() => { setStep(i); setPlaying(false); }}
               title={s.title}
+              aria-label={`Go to pitch slide ${i + 1}: ${s.title}`}
+              aria-current={i === step ? 'step' : undefined}
               style={{
                 width: '1.4rem', height: '1.4rem', borderRadius: '50%',
                 background: i === step ? 'var(--pa-accent)' : i < step ? 'var(--pa-accent-soft)' : 'transparent',

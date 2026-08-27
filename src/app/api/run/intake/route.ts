@@ -3,7 +3,7 @@ import { DenialLetterSchema } from '@/lib/schemas';
 import { MOCK_DENIAL_LETTER } from '@/lib/fallback-data';
 import { INTAKE_SYSTEM_INSTRUCTION } from '@/lib/prompts/intake';
 import { verifyEnv } from '@/lib/env';
-import { getGeminiClient, GEMINI_MODEL } from '@/lib/gemini';
+import { getGeminiClient, generateContentWithRetry, GEMINI_MODEL } from '@/lib/gemini';
 
 export async function POST(request: NextRequest) {
   try {
@@ -127,7 +127,7 @@ export async function POST(request: NextRequest) {
       ]
     };
 
-    const response = await ai.models.generateContent({
+    const response = await generateContentWithRetry(ai, {
       model: GEMINI_MODEL,
       contents: contents,
       config: {

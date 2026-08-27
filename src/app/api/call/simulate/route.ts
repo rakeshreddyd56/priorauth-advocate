@@ -40,7 +40,7 @@ export async function POST(request: NextRequest) {
     };
 
     const validated = CallResultSchema.parse(result);
-    rememberCallResult(conversationId, validated);
+    await rememberCallResult(conversationId, validated);
     const run = body.run_id
       ? await attachCallDurable(body.run_id, validated, { ...MOCK_TRACKING_PLAN, run_id: body.run_id })
       : null;

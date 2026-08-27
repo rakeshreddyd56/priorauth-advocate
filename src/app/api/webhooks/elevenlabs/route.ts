@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { CallResultSchema } from '@/lib/schemas';
 import { MOCK_CALL_RESULT } from '@/lib/fallback-data';
 import { getGeminiClient, GEMINI_MODEL } from '@/lib/gemini';
-import { rememberCallResult, recallCallContext } from '@/lib/call-store';
+import { rememberCallResult, recallCallContextDurable } from '@/lib/call-store';
 import { attachCallDurable } from '@/lib/run-store';
 import { requiresWebhookSignature, signWebhookPayload, verifyWebhookSignature } from '@/lib/webhook-security';
 
@@ -179,7 +179,9 @@ export async function POST(request: NextRequest) {
     const validatedCallResult = CallResultSchema.parse(callResult);
 
     // Store in the call-store so the frontend polling endpoint can fetch it
-    rememberCallResult(conversationId || callSid, validatedCallResult);
+    await rememberCallResult(conversationId || callSid, validatedCallResult);
+
+    const context = await recallCallContextDurable(conversationId || callSid);
 
     // Forward to n8n webhook if configured
     const n8nUrl = process.env.N8N_WEBHOOK_URL;
@@ -190,13 +192,12 @@ export async function POST(request: NextRequest) {
       try {
         // Enrich the CallResult with the original DenialLetter context so
         // n8n's Build TrackingPlan can emit a real summary, not defaults.
-        const ctx = recallCallContext(conversationId || callSid);
-        const denial = ctx?.denialLetter || {};
+        const denial = context?.denialLetter || {};
         const enriched = {
           ...validatedCallResult,
-          run_id: ctx?.run_id ?? payload.run_id ?? payload.metadata?.run_id ?? payload.dynamic_variables?.run_id ?? null,
+          run_id: context?.run_id ?? payload.run_id ?? payload.metadata?.run_id ?? payload.dynamic_variables?.run_id ?? null,
           patient_initials: denial.patient_name_redacted ?? null,
-          member_id_last4: (denial.member_id ?? '').slice(-4) || null,
+          member_id_last4: (typeof denial.member_id === 'string' ? denial.member_id.slice(-4) : '') || null,
           service_or_drug: denial.service_or_drug ?? null,
           insurer: denial.insurer ?? null,
           policy_id: denial.cited_policy_section ?? null,
@@ -219,7 +220,6 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    const context = recallCallContext(conversationId || callSid);
     const runId = context?.run_id ?? payload.run_id ?? payload.metadata?.run_id ?? payload.dynamic_variables?.run_id;
     if (runId) {
       await attachCallDurable(runId, validatedCallResult, n8nResponse && typeof n8nResponse === 'object' && Array.isArray(n8nResponse.followups) ? n8nResponse : null);

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { recallCallResult } from '@/lib/call-store';
+import { recallCallResultDurable } from '@/lib/call-store';
 
 // Frontend polls this endpoint after firing /api/call/start.
 // Returns the CallResult when the ElevenLabs post-call webhook has fired,
@@ -18,7 +18,7 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  const result = recallCallResult(id);
+  const result = await recallCallResultDurable(id);
   if (!result) {
     return NextResponse.json(
       { status: 'pending', message: 'Call result not yet received from ElevenLabs webhook.' },

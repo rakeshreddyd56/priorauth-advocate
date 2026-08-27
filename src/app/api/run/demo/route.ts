@@ -1,10 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { planRun } from '@/lib/agent-planner';
 
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json().catch(() => ({}));
     const { image, useSample } = body;
     const origin = request.nextUrl.origin;
+    const orchestration = await planRun();
 
     // Step 1: Intake
     const intakeRes = await fetch(`${origin}/api/run/intake`, {
@@ -45,6 +47,15 @@ export async function POST(request: NextRequest) {
     const draftData = await draftRes.json();
     const draftSource = draftRes.headers.get('X-Lane-Source') || 'unknown';
 
+    // Return the same citation quality state the review UI uses after drafting.
+    const finalVerifyRes = await fetch(`${origin}/api/run/verify`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ denial: intakeData, policy: policyData, appeal: draftData }),
+    });
+    if (!finalVerifyRes.ok) throw new Error('Final evidence verification stage failed');
+    const finalEvidence = await finalVerifyRes.json();
+
     // Step 5: Voice Script Generation
     const voiceScriptRes = await fetch(`${origin}/api/run/voice-script`, {
       method: 'POST',
@@ -56,9 +67,10 @@ export async function POST(request: NextRequest) {
     const voiceScriptSource = voiceScriptRes.headers.get('X-Lane-Source') || 'unknown';
 
     return NextResponse.json({
+      orchestration,
       intake: { data: intakeData, source: intakeSource },
       policy: { data: policyData, source: policySource },
-      evidence: verifyData,
+      evidence: finalEvidence,
       draft: { data: draftData, source: draftSource },
       voiceScript: { data: voiceScriptData, source: voiceScriptSource },
     });

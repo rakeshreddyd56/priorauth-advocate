@@ -26,7 +26,7 @@ export async function POST(request: NextRequest) {
       const conversationId = `conv-sim-${Date.now()}`;
       const result = { ...SIMULATED_CALL_RESULT, conversation_id: conversationId };
       const validated = CallResultSchema.parse(result);
-      rememberCallResult(conversationId, validated);
+      await rememberCallResult(conversationId, validated);
       return NextResponse.json({
         call_sid: validated.call_sid,
         conversation_id: conversationId,
@@ -125,8 +125,8 @@ export async function POST(request: NextRequest) {
 
         // Persist DenialLetter context so the post-call webhook can enrich
         // the CallResult forwarded to n8n with patient/policy/drug details.
-        rememberCallContext(convIdOut, { denialLetter, voiceScript, run_id: body.run_id });
-        if (callSidOut) rememberCallContext(callSidOut, { denialLetter, voiceScript, run_id: body.run_id });
+        await rememberCallContext(convIdOut, { denialLetter, voiceScript, run_id: body.run_id });
+        if (callSidOut) await rememberCallContext(callSidOut, { denialLetter, voiceScript, run_id: body.run_id });
 
         return NextResponse.json({
           call_sid: callSidOut,

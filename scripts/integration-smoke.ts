@@ -103,7 +103,7 @@ async function main() {
   assertCase(aliasHealth.status === 200 && aliasHealth.body.ok === true, 'legacy tracking webhook remains available');
 
   const demoOrchestrator = await request('/api/run/demo', { method: 'POST', body: JSON.stringify({ useSample: true }) });
-  assertCase(demoOrchestrator.status === 200 && demoOrchestrator.body.voiceScript?.data?.opening_line, 'demo orchestrator composes all lanes');
+  assertCase(demoOrchestrator.status === 200 && demoOrchestrator.body.voiceScript?.data?.opening_line && demoOrchestrator.body.evidence?.quality?.every_claim_cited === true, 'demo orchestrator returns final citation quality');
 
   console.log(`PASS  run ${runId} completed end to end\n`);
 }

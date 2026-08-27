@@ -7,27 +7,31 @@ export interface PolicyDoc {
   filename: string;
   policy_title: string;
   source_url: string;
+  insurer: string;
   full_text: string;
   paragraphs: string[];
 }
 
 const CORPUS_DIR = path.join(process.cwd(), 'corpus', 'policies');
 
-const FILE_METADATA: Record<string, { policy_id: string; policy_title: string; source_url: string }> = {
+const FILE_METADATA: Record<string, { policy_id: string; policy_title: string; source_url: string; insurer: string }> = {
   'aetna-cpb-0341-adalimumab-crohns.html': {
     policy_id: 'AETNA-CPB-0341',
     policy_title: 'Aetna Clinical Policy Bulletin 0341 — Adalimumab for Crohn\'s Disease',
     source_url: 'https://www.aetna.com/cpb/medical/data/300_399/0341.html',
+    insurer: 'Aetna',
   },
   'aetna-cpb-0314-ustekinumab.html': {
     policy_id: 'AETNA-CPB-0314',
     policy_title: 'Aetna Clinical Policy Bulletin 0314 — Ustekinumab',
     source_url: 'https://www.aetna.com/cpb/medical/data/300_399/0314.html',
+    insurer: 'Aetna',
   },
   'aetna-cpb-0712-biologics-psoriasis.html': {
     policy_id: 'AETNA-CPB-0712',
     policy_title: 'Aetna Clinical Policy Bulletin 0712 — Biologics for Psoriasis',
     source_url: 'https://www.aetna.com/cpb/medical/data/700_799/0712.html',
+    insurer: 'Aetna',
   },
 };
 
@@ -50,6 +54,7 @@ export async function loadCorpus(): Promise<PolicyDoc[]> {
       policy_id: filename.replace('.html', '').toUpperCase(),
       policy_title: filename,
       source_url: '',
+      insurer: '',
     };
     docs.push({ ...meta, filename, full_text: fullText, paragraphs });
   }

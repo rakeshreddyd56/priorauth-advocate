@@ -26,7 +26,7 @@ const NODES = {
   // ── Tier 1+2: Patient + App layer (left column) ──
   user:        { x: 80,   y: 110, w: 80,  kind: 'circle' as NodeKind, label: 'Patient',         sub: 'Rakesh',                    icon: 'user',      color: COLORS.patient, brand: 'human' },
   frontend:    { x: 80,   y: 290, w: 200, kind: 'pill' as NodeKind,   label: 'Dashboard',       sub: 'Next.js · 6-lane UI',       icon: 'window',    color: COLORS.patient, brand: 'app' },
-  orchestrator:{ x: 380,  y: 290, w: 230, kind: 'pill' as NodeKind,   label: 'Managed Agents',  sub: 'Gemini 3.5 Flash planner',  icon: 'hub',       color: COLORS.google,  brand: 'Google · Vertex AI' },
+    orchestrator:{ x: 380,  y: 290, w: 230, kind: 'pill' as NodeKind,   label: 'Antigravity planner',  sub: 'Gemini 3.5 Flash · Interactions API',  icon: 'hub',       color: COLORS.google,  brand: 'Google · managed agent' },
   // ── Tier 3: Sub-agents (three rows, vertical fan-out) ──
   intake:      { x: 760,  y: 110, w: 90,  kind: 'circle' as NodeKind, label: '① Intake',        sub: 'Vision OCR',                icon: 'eye',       color: COLORS.google,  brand: 'Gemini' },
   policy:      { x: 760,  y: 290, w: 90,  kind: 'circle' as NodeKind, label: '② Policy',        sub: 'RAG · Aetna corpus',        icon: 'book',      color: COLORS.google,  brand: 'Gemini' },
@@ -189,8 +189,8 @@ const STEPS: { active: NodeKey[]; activeEdges: number[]; title: string; detail: 
   {
     active: ['frontend', 'orchestrator'],
     activeEdges: [1],
-    title: '2 · Managed Agents orchestrator activates',
-    detail: 'This is the Google managed-agents pattern. A single planner agent (Gemini 3.5 Flash) decides the lane sequence, holds the run state, and enforces typed contracts between every sub-agent. No agent ever frees itself from the schema.',
+    title: '2 · Antigravity managed planner activates',
+    detail: 'The Gemini Interactions API provisions the Antigravity planner when enabled. It decides the lane sequence and safety gates; typed Gemini lane routes execute the work, with a raw SDK fallback if the preview runtime is unavailable.',
   },
   {
     active: ['orchestrator', 'intake'],
@@ -315,6 +315,10 @@ export default function ArchitectureFlow() {
   const tRef = useRef<number | null>(null);
 
   useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }, []);
+
+  useEffect(() => {
     if (!playing) return;
     tRef.current = window.setTimeout(() => {
       if (step >= STEPS.length - 1) setStep(0);
@@ -328,22 +332,24 @@ export default function ArchitectureFlow() {
   const activeEdges = new Set(current.activeEdges);
 
   return (
-    <div style={{ width: '100%', maxWidth: '1600px', margin: '0 auto' }}>
+    <div className="pa-architecture-flow" style={{ width: '100%', maxWidth: '1600px', margin: '0 auto' }}>
       {/* ── Controls ────────────────────────────────────────────── */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1rem', gap: '1rem', flexWrap: 'wrap' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-          <button onClick={() => { setStep(Math.max(0, step - 1)); setPlaying(false); }} className="pa-btn-ghost" style={{ padding: '0.45rem 0.7rem' }}><SkipBack size={14} /></button>
-          <button onClick={() => setPlaying(p => !p)} className="pa-btn-accent" style={{ padding: '0.5rem 1.1rem' }}>
+          <button aria-label="Previous architecture step" onClick={() => { setStep(Math.max(0, step - 1)); setPlaying(false); }} className="pa-btn-ghost" style={{ padding: '0.45rem 0.7rem' }}><SkipBack size={14} /></button>
+          <button aria-label={playing ? 'Pause architecture autoplay' : 'Start architecture autoplay'} onClick={() => setPlaying(p => !p)} className="pa-btn-accent" style={{ padding: '0.5rem 1.1rem' }}>
             {playing ? <><Pause size={14} /> Pause</> : <><Play size={14} /> Auto-play architecture walkthrough</>}
           </button>
-          <button onClick={() => { setStep(Math.min(STEPS.length - 1, step + 1)); setPlaying(false); }} className="pa-btn-ghost" style={{ padding: '0.45rem 0.7rem' }}><SkipForward size={14} /></button>
-          <button onClick={() => { setStep(0); setPlaying(false); }} className="pa-btn-ghost" style={{ padding: '0.45rem 0.7rem' }}><RotateCcw size={12} /></button>
+          <button aria-label="Next architecture step" onClick={() => { setStep(Math.min(STEPS.length - 1, step + 1)); setPlaying(false); }} className="pa-btn-ghost" style={{ padding: '0.45rem 0.7rem' }}><SkipForward size={14} /></button>
+          <button aria-label="Restart architecture walkthrough" onClick={() => { setStep(0); setPlaying(false); }} className="pa-btn-ghost" style={{ padding: '0.45rem 0.7rem' }}><RotateCcw size={12} /></button>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', flexWrap: 'wrap' }}>
           {STEPS.map((_, i) => (
             <button
               key={i}
               onClick={() => { setStep(i); setPlaying(false); }}
+              aria-label={`Go to architecture step ${i}: ${STEPS[i].title}`}
+              aria-current={i === step ? 'step' : undefined}
               style={{
                 width: '1.55rem', height: '1.55rem', borderRadius: '50%',
                 background: i === step ? 'var(--pa-accent)' : i < step ? 'var(--pa-accent-soft)' : 'transparent',
@@ -365,7 +371,7 @@ export default function ArchitectureFlow() {
       </div>
 
       {/* ── SVG diagram ─────────────────────────────────────────── */}
-      <div style={{ background: 'white', border: '1px solid var(--pa-rule-soft)', borderRadius: '4px', padding: '0.5rem' }}>
+      <div className="pa-architecture-canvas" style={{ background: 'white', border: '1px solid var(--pa-rule-soft)', borderRadius: '4px', padding: '0.5rem' }}>
         <svg viewBox="0 0 1600 740" style={{ width: '100%', display: 'block', fontFamily: 'Inter, sans-serif' }}>
           <defs>
             <marker id="arrow-active" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
@@ -379,7 +385,7 @@ export default function ArchitectureFlow() {
           {/* ── Tier labels — placed in negative space, no node collisions ── */}
           <text x="80"   y="80"  fontSize="9" letterSpacing="2.5" fill="var(--pa-ink-3)" style={{ textTransform: 'uppercase' }}>① Patient</text>
           <text x="80"   y="265" fontSize="9" letterSpacing="2.5" fill="var(--pa-ink-3)" style={{ textTransform: 'uppercase' }}>② App layer</text>
-          <text x="380"  y="265" fontSize="9" letterSpacing="2.5" fill="var(--pa-accent)" fontWeight="600" style={{ textTransform: 'uppercase' }}>③ Managed agents · Google Vertex AI</text>
+          <text x="380"  y="265" fontSize="9" letterSpacing="2.5" fill="var(--pa-accent)" fontWeight="600" style={{ textTransform: 'uppercase' }}>③ Antigravity planner · Gemini Interactions API</text>
           <text x="760"  y="80"  fontSize="9" letterSpacing="2.5" fill="var(--pa-accent)" fontWeight="600" style={{ textTransform: 'uppercase' }}>④ Gemini 3.5 Flash sub-agents · parallel fan-out</text>
           <text x="1370" y="265" fontSize="9" letterSpacing="2.5" fill="#C5663F" fontWeight="600" style={{ textTransform: 'uppercase' }}>⑤ Voice runtime · ElevenLabs</text>
           <text x="80"   y="595" fontSize="9" letterSpacing="2.5" fill="#EA4B71" fontWeight="600" style={{ textTransform: 'uppercase' }}>⑥ Durable workflow · long-horizon outputs</text>
@@ -481,7 +487,7 @@ export default function ArchitectureFlow() {
         <div className="pa-label" style={{ marginBottom: '0.6rem' }}>Stack legend</div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '0.6rem 1rem', fontSize: '0.8rem' }}>
           {[
-            { c: COLORS.google, name: 'Google managed agents', detail: 'Gemini 3.5 Flash · typed lanes' },
+            { c: COLORS.google, name: 'Antigravity managed planner', detail: 'Gemini Interactions API · typed lanes' },
             { c: COLORS.cloud,  name: 'Evidence verifier',      detail: 'Page citations · human review gate' },
             { c: COLORS.eleven, name: 'ElevenLabs',            detail: 'Conversational AI voice' },
             { c: COLORS.n8n,    name: 'n8n',                   detail: 'Durable workflow · Day 5/14/30' },

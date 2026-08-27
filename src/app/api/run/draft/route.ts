@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { AppealLetterSchema } from '@/lib/schemas';
 import { MOCK_APPEAL_LETTER } from '@/lib/fallback-data';
-import { getGeminiClient, GEMINI_MODEL } from '@/lib/gemini';
+import { getGeminiClient, generateContentWithRetry, GEMINI_MODEL } from '@/lib/gemini';
 import { DRAFTING_SYSTEM_INSTRUCTION } from '@/lib/prompts/drafting';
 
 export async function POST(request: NextRequest) {
@@ -26,7 +26,12 @@ export async function POST(request: NextRequest) {
 
     const ai = getGeminiClient();
 
+    const todayLong = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+
     const userPrompt = `Draft an administrative appeal letter for the following.
+
+TODAY'S DATE: ${todayLong}
+Use exactly this date as the letter date. Do not invent any other date.
 
 DENIAL LETTER:
 ${JSON.stringify(denial, null, 2)}
@@ -34,9 +39,9 @@ ${JSON.stringify(denial, null, 2)}
 MATCHED POLICY:
 ${JSON.stringify(policy, null, 2)}
 
-Use the patient's initials from denial.patient_name_redacted (e.g. "R. R.") in the letter subject and body. Quote the denial reason and at least one policy clause. Ask the insurer to identify any missing administrative document or date range. Do not state or predict whether the request will be approved.`;
+Use the patient's initials from denial.patient_name_redacted (e.g. "R. R.") in the letter subject and body. Quote the denial reason. Quote a policy clause only if the matched policy above includes quoted clause text; if it has no pulled_clauses, rely on the denial notice's own cited policy section instead and never invent policy language. Ask the insurer to identify any missing administrative document or date range. Do not state or predict whether the request will be approved.`;
 
-    const response = await ai.models.generateContent({
+    const response = await generateContentWithRetry(ai, {
       model: GEMINI_MODEL,
       contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
       config: {

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { addCaseDocument, getCaseDurable } from '@/lib/run-store';
+import { addCaseDocumentDurable, getCaseDurable } from '@/lib/run-store';
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ caseId: string }> }) {
   const { caseId } = await params;
@@ -12,7 +12,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const sizeBytes = typeof body.size_bytes === 'number' && body.size_bytes >= 0
     ? body.size_bytes
     : rawText.length;
-  const document = addCaseDocument(caseId, { filename, mime_type: mimeType, size_bytes: sizeBytes });
+  const document = await addCaseDocumentDurable(caseId, { filename, mime_type: mimeType, size_bytes: sizeBytes });
   return document
     ? NextResponse.json(document, { status: 201 })
     : NextResponse.json({ error: 'Case not found' }, { status: 404 });
